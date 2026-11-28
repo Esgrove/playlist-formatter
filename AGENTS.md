@@ -14,7 +14,8 @@ It expects Finnish date and time formatting in the exported timestamps.
   the track model in `track.rs`, the format enums in `types.rs`, and helpers in `utils.rs`.
 - `src/main.rs` and `src/cli.rs`: the `playfmt` binary and its clap arguments.
 - `tests/playlist_tests.rs`: integration tests reading the playlist fixtures in `tests/files/`.
-- `build.sh`, `install.sh`, `git-tag-version.sh`, and the shared `common.sh` shell helpers.
+- `build.sh`, `install.sh`, and the shared `common.sh` shell helpers.
+  Version tags are created with the cli-tools `vtag` binary.
 - `.github/workflows/rust.yml`: Rust build and tests on Linux, macOS, and Windows,
   plus `cargo fmt --check` and clippy.
 
