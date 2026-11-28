@@ -2,6 +2,7 @@
 set -eo pipefail
 
 # Run every check and test: formatting, clippy, the unit, integration, CLI, property, and doc tests,
+# and each cargo-fuzz target for a fixed time,
 # through the xtask test group when the cli-tools xtask runner is installed,
 # and otherwise one after another with cargo.
 
@@ -12,9 +13,10 @@ source "$DIR/common.sh"
 
 USAGE="Usage: $0 [OPTIONS]
 
-Run the xtask test group from xtask.toml: formatting, clippy, and every test.
+Run the xtask test group from xtask.toml: formatting, clippy, every test, and each cargo-fuzz target in fuzz/.
 Without xtask in path, run the same checks one after another with cargo,
 using cargo nextest for the tests when it is installed.
+Fuzzing needs the nightly toolchain and cargo-fuzz, and is skipped with a notice when either is missing.
 
 OPTIONS: All options are optional
     -h | --help
@@ -26,13 +28,26 @@ OPTIONS: All options are optional
     -C | --coverage
         Also write an HTML coverage report with cargo-llvm-cov to target/llvm-cov/html.
 
+    -f | --fuzz
+        Require fuzzing: fail instead of skipping when nightly or cargo-fuzz is missing.
+
     -l | --no-lint
         Skip clippy.
+
+    -n | --no-fuzz
+        Skip fuzzing.
+
+    -t | --fuzz-time <SECONDS>
+        Seconds to fuzz each target. Defaults to $FUZZ_SECONDS_DEFAULT.
 
     -v | --verbose
         Display commands being executed.
 "
 
+FUZZ_SECONDS_DEFAULT=30
+FUZZ_SECONDS=$FUZZ_SECONDS_DEFAULT
+FUZZ_REQUIRED=false
+FUZZ=true
 COVERAGE=false
 LINT=true
 XTASK_ARGS=()
@@ -53,9 +68,21 @@ parse_args() {
             -C | --coverage)
                 COVERAGE=true
                 ;;
+            -f | --fuzz)
+                FUZZ_REQUIRED=true
+                ;;
             -l | --no-lint)
                 LINT=false
                 XTASK_ARGS+=(--no-lint)
+                ;;
+            -n | --no-fuzz)
+                FUZZ=false
+                XTASK_ARGS+=(--no-fuzz)
+                ;;
+            -t | --fuzz-time)
+                [[ "${2:-}" =~ ^[0-9]+$ ]] || print_usage_and_exit "$1 needs a whole number of seconds"
+                FUZZ_SECONDS="$2"
+                shift
                 ;;
             -v | --verbose)
                 set -x
@@ -82,6 +109,9 @@ run_with_cargo() {
         print_yellow "cargo-nextest not found, running the tests with cargo test"
         run_command cargo test --locked
     fi
+    if [ "$FUZZ" = true ]; then
+        run_command bash fuzz.sh
+    fi
 }
 
 # Write the HTML coverage report with cargo-llvm-cov through xtask or cargo.
@@ -95,6 +125,7 @@ run_coverage() {
 }
 
 parse_args "$@"
+export FUZZ_SECONDS FUZZ_REQUIRED
 
 if [ -z "$(command -v cargo)" ]; then
     print_error_and_exit "Cargo not found in path. Maybe install rustup?"

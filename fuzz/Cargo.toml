@@ -1,0 +1,33 @@
+[package]
+name = "playlist-formatter-fuzz"
+description = "Coverage guided fuzz targets for the playlist parsers"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+# The fuzz crate needs the nightly toolchain and sanitizer flags,
+# so it is its own workspace and stays out of the stable builds.
+[workspace]
+members = ["."]
+
+[dependencies]
+encoding_rs_io = "0.1.8"
+libfuzzer-sys = "0.4.13"
+playlist_formatter = { path = ".." }
+
+[[bin]]
+name = "parse_txt"
+path = "fuzz_targets/parse_txt.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "parse_csv"
+path = "fuzz_targets/parse_csv.rs"
+test = false
+doc = false
+bench = false

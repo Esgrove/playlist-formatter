@@ -2,6 +2,7 @@
 # Plain `xtask` runs the test group, `xtask coverage` writes an HTML coverage report,
 # and `xtask install` installs playfmt with cargo install and its shell completions.
 # The check, bump, and update groups and the rust-* tasks are the built-in Rust tasks of xtask.
+# The bump group here replaces the built-in one to also update the version in the separate fuzz workspace lock file.
 
 [settings]
 default_group = "test"
@@ -10,13 +11,27 @@ default_group = "test"
 short = "l"
 help = "Skip clippy"
 
+[flags.no-fuzz]
+short = "z"
+help = "Skip fuzzing"
+
+[flags.commit]
+short = "c"
+help = "Commit the Cargo.toml and Cargo.lock changes once every step passes"
+
 [groups.test]
-help = "Check formatting, run clippy, and run every test"
-tasks = ["cargo-fmt", "cargo-clippy", "cargo-nextest", "doc-tests"]
+help = "Check formatting, run clippy, run every test, and fuzz every target"
+tasks = ["cargo-fmt", "cargo-clippy", "cargo-nextest", "doc-tests", "fuzz"]
 
 [groups.coverage]
 help = "Run the tests with cargo-llvm-cov and write an HTML report to target/llvm-cov/html"
 tasks = ["llvm-cov"]
+
+# The built-in bump group, extended with the fuzz lock file, which records the version of playlist_formatter.
+[groups.bump]
+help = "Bump the version, patch by default, and update the lock files"
+tasks = ["rust-cargo-files-clean", "rust-bump-version", "fuzz-lock-update", "rust-commit-version"]
+fail_fast = true
 
 [groups.install]
 help = "Install playfmt to the Cargo bin directory and install its shell completions"
@@ -52,6 +67,14 @@ priority = 4
 locks = ["cargo-target"]
 command = ["cargo", "test", "--locked", "--doc"]
 
+# The fuzz crate is its own workspace with its own target directory, so it runs next to the cargo tasks.
+# FUZZ_SECONDS and FUZZ_REQUIRED from the environment set the time per target and whether a missing toolchain fails.
+[tasks.fuzz]
+label = "Fuzz targets"
+when = "!no-fuzz"
+priority = 1
+command = ["bash", "fuzz.sh"]
+
 [tasks.llvm-cov]
 label = "Test coverage"
 locks = ["cargo-target"]
@@ -74,3 +97,17 @@ command = ["bash", "completions.sh", "--silent"]
 
 [rust_preset]
 commit_message = "build: bump version to {version}"
+
+# The fuzz crate is its own workspace, so the built-in bump leaves its lock file alone.
+# Updating only the workspace package refreshes the playlist_formatter version and keeps every other dependency locked.
+[tasks.fuzz-lock-update]
+label = "Update the playlist_formatter version in the fuzz lock file"
+deps = ["rust-bump-version"]
+command = ["cargo", "update", "--workspace", "--manifest-path", "fuzz/Cargo.toml"]
+
+# Replaces the built-in commit task so the commit also waits for the fuzz lock file.
+[tasks.rust-commit-version]
+label = "Commit the version bump"
+when = "commit"
+deps = ["fuzz-lock-update"]
+builtin = "rust-commit-version"
