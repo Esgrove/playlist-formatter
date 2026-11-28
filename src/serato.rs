@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
-use chrono::{NaiveDate, NaiveDateTime, NaiveTime, TimeDelta, Timelike};
+use chrono::{Days, NaiveDateTime, NaiveTime, TimeDelta, Timelike};
 
 use super::playlist::Playlist;
 use super::track::Track;
@@ -11,6 +11,12 @@ use super::utils;
 
 /// Number of spaces that separate two columns in a Serato TXT header line.
 const MIN_COLUMN_SEPARATOR_SPACES: usize = 2;
+
+/// How far back a track start time can jump before it counts as the next day.
+///
+/// Tracks on two decks can start slightly out of order,
+/// but a jump of over half a day back only happens when a set continues past midnight.
+const MIDNIGHT_ROLLOVER_THRESHOLD: TimeDelta = TimeDelta::hours(12);
 
 /// Read a Serato CSV playlist file.
 pub fn read_serato_csv(path: &Path, data: &[BTreeMap<String, String>]) -> anyhow::Result<Playlist> {
@@ -99,12 +105,33 @@ pub fn parse_serato_tracks_from_data(
     data: &[BTreeMap<String, String>],
     playlist_date: Option<NaiveDateTime>,
 ) -> Vec<Track> {
-    let start_date = playlist_date.unwrap_or_default().date();
-    let initial_tracks: Vec<Track> = data
-        .iter()
-        .skip(1)
-        .map(|row| parse_track_with_time_from_row(start_date, row))
-        .collect();
+    let mut current_date = playlist_date.unwrap_or_default().date();
+    let mut previous_start = playlist_date;
+    let mut initial_tracks: Vec<Track> = Vec::new();
+    for row in data.iter().skip(1) {
+        let start_time = parse_time(row, "start time").map(|time| {
+            let mut start = NaiveDateTime::new(current_date, time);
+            // The rows only have times, so a jump far back in time means the set continued past midnight
+            if previous_start.is_some_and(|previous| previous - start > MIDNIGHT_ROLLOVER_THRESHOLD) {
+                current_date = current_date.succ_opt().unwrap_or(current_date);
+                start = NaiveDateTime::new(current_date, time);
+            }
+            start
+        });
+        if start_time.is_some() {
+            previous_start = start_time;
+        }
+        let end_time = parse_time(row, "end time").map(|time| {
+            let end = NaiveDateTime::new(start_time.map_or(current_date, |start| start.date()), time);
+            // A track that ends before it starts was playing at midnight
+            if start_time.is_some_and(|start| end < start) {
+                end.checked_add_days(Days::new(1)).unwrap_or(end)
+            } else {
+                end
+            }
+        });
+        initial_tracks.push(parse_track_from_row(row, start_time, end_time));
+    }
 
     // Remove consecutive duplicates
     let mut deduped_tracks: Vec<Track> = Vec::new();
@@ -202,31 +229,34 @@ fn resolve_playlist_name_and_date(
     (name, date)
 }
 
-fn parse_track_with_time_from_row(start_date: NaiveDate, row: &BTreeMap<String, String>) -> Track {
-    let start_time: Option<NaiveDateTime> = row
-        .get("start time")
-        .and_then(|t| NaiveTime::parse_from_str(t, "%H.%M.%S %Z").ok())
-        .map(|time| NaiveDateTime::new(start_date, time));
+/// Parse a time of day such as "16.04.53 EEST" from the given column of a Serato row.
+fn parse_time(row: &BTreeMap<String, String>, column: &str) -> Option<NaiveTime> {
+    row.get(column)
+        .and_then(|value| NaiveTime::parse_from_str(value, "%H.%M.%S %Z").ok())
+}
 
-    let end_time: Option<NaiveDateTime> = row
-        .get("end time")
-        .and_then(|t| NaiveTime::parse_from_str(t, "%H.%M.%S %Z").ok())
-        .map(|time| NaiveDateTime::new(start_date, time));
-
-    let play_time = row.get("playtime").map_or_else(
-        || start_time.and_then(|start| end_time.map(|end| end - start)),
-        |t| {
-            NaiveTime::parse_from_str(t, "%H:%M:%S").ok().and_then(|n| {
-                let hours = TimeDelta::try_hours(i64::from(n.hour()))?;
-                let minutes = TimeDelta::try_minutes(i64::from(n.minute()))?;
-                let seconds = TimeDelta::try_seconds(i64::from(n.second()))?;
-                Some(hours + minutes + seconds)
-            })
-        },
-    );
+/// Create a track from a Serato row and its already dated start and end times.
+///
+/// The play time comes from the playtime column when it has a value,
+/// and otherwise from the difference of the end and start times.
+fn parse_track_from_row(
+    row: &BTreeMap<String, String>,
+    start_time: Option<NaiveDateTime>,
+    end_time: Option<NaiveDateTime>,
+) -> Track {
+    let play_time = row
+        .get("playtime")
+        .and_then(|value| NaiveTime::parse_from_str(value, "%H:%M:%S").ok())
+        .and_then(|time| {
+            let hours = TimeDelta::try_hours(i64::from(time.hour()))?;
+            let minutes = TimeDelta::try_minutes(i64::from(time.minute()))?;
+            let seconds = TimeDelta::try_seconds(i64::from(time.second()))?;
+            Some(hours + minutes + seconds)
+        })
+        .or_else(|| start_time.and_then(|start| end_time.map(|end| end - start)));
     Track::new_with_time(
-        row.get("artist").unwrap_or(&String::new()).clone(),
-        row.get("name").unwrap_or(&String::new()).clone(),
+        row.get("artist").cloned().unwrap_or_default(),
+        row.get("name").cloned().unwrap_or_default(),
         start_time,
         end_time,
         play_time,

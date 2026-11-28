@@ -318,3 +318,58 @@ fn serato_csv_uses_the_file_name_without_a_playlist_name() -> anyhow::Result<()>
     );
     Ok(())
 }
+
+#[test]
+fn serato_csv_crossing_midnight() -> anyhow::Result<()> {
+    let csv = "\"name\",\"artist\",\"start time\",\"end time\"
+\"Late 13.12.2018\",\"\",\"13.12.2018, 23.55.00 EET\",\"\"
+\"Before\",\"Artist\",\"23.55.00 EET\",\"23.58.00 EET\"
+\"Across\",\"Artist\",\"23.58.00 EET\",\"00.02.00 EET\"
+\"After\",\"Artist\",\"00.02.00 EET\",\"00.05.30 EET\"
+";
+    let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("late.csv"))?;
+    let day = NaiveDate::from_ymd_opt(2018, 12, 13).unwrap();
+    let next_day = NaiveDate::from_ymd_opt(2018, 12, 14).unwrap();
+
+    let before = &playlist.tracks[0];
+    assert_eq!(before.start_time, Some(day.and_hms_opt(23, 55, 0).unwrap()));
+    assert_eq!(before.play_time, TimeDelta::try_minutes(3));
+
+    let across = &playlist.tracks[1];
+    assert_eq!(across.start_time, Some(day.and_hms_opt(23, 58, 0).unwrap()));
+    assert_eq!(across.end_time, Some(next_day.and_hms_opt(0, 2, 0).unwrap()));
+    assert_eq!(across.play_time, TimeDelta::try_minutes(4));
+
+    let after = &playlist.tracks[2];
+    assert_eq!(after.start_time, Some(next_day.and_hms_opt(0, 2, 0).unwrap()));
+    assert_eq!(after.end_time, Some(next_day.and_hms_opt(0, 5, 30).unwrap()));
+    assert_eq!(after.play_time, TimeDelta::try_seconds(210));
+
+    assert_eq!(playlist.total_duration, TimeDelta::try_seconds(630));
+    Ok(())
+}
+
+#[test]
+fn serato_csv_overlapping_decks_stay_on_the_same_day() -> anyhow::Result<()> {
+    // The second deck can start a moment before the track on the first deck that was loaded earlier
+    let csv = "\"name\",\"artist\",\"start time\",\"end time\"
+\"Decks 13.12.2018\",\"\",\"13.12.2018, 20.00.00 EET\",\"\"
+\"First\",\"Artist\",\"20.00.30 EET\",\"20.05.00 EET\"
+\"Second\",\"Artist\",\"20.00.10 EET\",\"20.08.00 EET\"
+";
+    let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("decks.csv"))?;
+    let day = NaiveDate::from_ymd_opt(2018, 12, 13).unwrap();
+    assert_eq!(playlist.tracks[1].start_time, Some(day.and_hms_opt(20, 0, 10).unwrap()));
+    Ok(())
+}
+
+#[test]
+fn serato_csv_empty_playtime_uses_the_track_times() -> anyhow::Result<()> {
+    let csv = "\"name\",\"artist\",\"start time\",\"end time\",\"playtime\"
+\"Serato 30.3.2023\",\"\",\"30.3.2023, 16.04.53 EEST\",\"\",\"\"
+\"Song\",\"Artist\",\"16.04.53 EEST\",\"16.05.22 EEST\",\"\"
+";
+    let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("serato.csv"))?;
+    assert_eq!(playlist.tracks[0].play_time, TimeDelta::try_seconds(29));
+    Ok(())
+}
