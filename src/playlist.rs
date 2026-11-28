@@ -282,7 +282,7 @@ impl Playlist {
             .map(PathBuf::from);
 
         let output_path = potential_path.map_or_else(
-            || default_save_dir.join(&self.name),
+            || default_save_dir.join(utils::sanitize_file_name(&self.name)),
             |path| {
                 if use_default_dir {
                     path.file_name()
@@ -399,7 +399,9 @@ impl Playlist {
     /// Write tracks to an Excel file
     fn write_excel_file(&self, filepath: &Path) -> Result<()> {
         let mut workbook = Workbook::new();
-        let sheet = workbook.add_worksheet().set_name(self.name.clone())?;
+        let sheet = workbook
+            .add_worksheet()
+            .set_name(utils::sanitize_sheet_name(&self.name))?;
 
         let header_format = Format::new()
             .set_bold()

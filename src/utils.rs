@@ -15,6 +15,18 @@ use strum::IntoEnumIterator;
 use super::track::Track;
 use super::types::FileFormat;
 
+/// Maximum length of an Excel worksheet name in characters.
+const MAX_SHEET_NAME_LENGTH: usize = 31;
+
+/// Worksheet name to use when the playlist name has no valid characters left.
+const DEFAULT_SHEET_NAME: &str = "Playlist";
+
+/// Characters that Excel does not allow in a worksheet name.
+const INVALID_SHEET_NAME_CHARACTERS: [char; 7] = ['[', ']', ':', '*', '?', '/', '\\'];
+
+/// Characters that are path separators or not allowed in Windows file names.
+const INVALID_FILE_NAME_CHARACTERS: [char; 9] = ['/', '\\', '<', '>', ':', '"', '|', '?', '*'];
+
 static RE_DD_MM_YYYY: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(\d{1,2})\.(\d{1,2})\.(\d{4})").expect("Failed to create regex pattern for dd.mm.yyyy")
 });
@@ -30,6 +42,34 @@ pub fn append_extension_to_path(path: PathBuf, extension: impl AsRef<OsStr>) -> 
     os_string.push(".");
     os_string.push(extension);
     os_string.into()
+}
+
+/// Make a playlist name valid as an Excel worksheet name.
+///
+/// Replaces the characters Excel does not allow with a dash,
+/// removes the apostrophes Excel does not allow at either end,
+/// and truncates the name to the 31 character limit.
+#[must_use]
+pub fn sanitize_sheet_name(name: &str) -> String {
+    let replaced = replace_characters(name, &INVALID_SHEET_NAME_CHARACTERS);
+    let truncated: String = replaced
+        .trim_matches(|c: char| c == '\'' || c.is_whitespace())
+        .chars()
+        .take(MAX_SHEET_NAME_LENGTH)
+        .collect();
+    let sheet_name = truncated.trim_end_matches(|c: char| c == '\'' || c.is_whitespace());
+    if sheet_name.is_empty() {
+        DEFAULT_SHEET_NAME.to_string()
+    } else {
+        sheet_name.to_string()
+    }
+}
+
+/// Make a playlist name usable as a file name by replacing path separators
+/// and the characters Windows does not allow in file names with a dash.
+#[must_use]
+pub fn sanitize_file_name(name: &str) -> String {
+    replace_characters(name, &INVALID_FILE_NAME_CHARACTERS)
 }
 
 /// Get total playtime for a list of tracks
@@ -156,6 +196,14 @@ pub fn normalize_path(path: &Path) -> PathBuf {
     ret
 }
 
+/// Replace each of the given characters in the input with a dash.
+fn replace_characters(input: &str, characters: &[char]) -> String {
+    input
+        .chars()
+        .map(|c| if characters.contains(&c) { '-' } else { c })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -197,5 +245,26 @@ mod tests {
 
         let duration = TimeDelta::try_minutes(31).unwrap() + TimeDelta::try_seconds(33).unwrap();
         assert_eq!(formatted_duration(duration), "31:33");
+    }
+
+    #[test]
+    fn test_sanitize_sheet_name() {
+        assert_eq!(sanitize_sheet_name("Serato 30.3.2023"), "Serato 30.3.2023");
+        assert_eq!(sanitize_sheet_name("Part [1/2]: Live?"), "Part -1-2-- Live-");
+        assert_eq!(sanitize_sheet_name("'Quoted'"), "Quoted");
+        assert_eq!(sanitize_sheet_name(""), "Playlist");
+        assert_eq!(sanitize_sheet_name("  ''  "), "Playlist");
+
+        let long_name = "Ääni ".repeat(10);
+        let sheet_name = sanitize_sheet_name(&long_name);
+        assert_eq!(sheet_name.chars().count(), 31);
+        assert!(long_name.starts_with(&sheet_name));
+    }
+
+    #[test]
+    fn test_sanitize_file_name() {
+        assert_eq!(sanitize_file_name("Serato 30.3.2023"), "Serato 30.3.2023");
+        assert_eq!(sanitize_file_name("Part 1/2"), "Part 1-2");
+        assert_eq!(sanitize_file_name(r"A\B:C*D?"), "A-B-C-D-");
     }
 }

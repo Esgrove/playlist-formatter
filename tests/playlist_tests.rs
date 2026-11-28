@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime, TimeDelta};
 
 use playlist_formatter::playlist::Playlist;
-use playlist_formatter::types::{FileFormat, PlaylistType};
+use playlist_formatter::types::{FileFormat, OutputFormat, PlaylistType};
 
 /// Path to the `tests/files` directory.
 static TEST_FILES_DIR: LazyLock<PathBuf> =
@@ -372,4 +372,28 @@ fn serato_csv_empty_playtime_uses_the_track_times() -> anyhow::Result<()> {
     let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("serato.csv"))?;
     assert_eq!(playlist.tracks[0].play_time, TimeDelta::try_seconds(29));
     Ok(())
+}
+
+/// Read the Serato CSV fixture.
+fn serato_csv_playlist() -> Playlist {
+    Playlist::new(&TEST_FILES_DIR.join("serato.csv")).unwrap()
+}
+
+#[test]
+fn xlsx_with_a_long_playlist_name_and_invalid_sheet_characters() -> anyhow::Result<()> {
+    let directory = tempfile::tempdir()?;
+    let mut playlist = serato_csv_playlist();
+    playlist.name = "Saturday Night [Live] at The Club: Part 1/2?".to_string();
+    let output = directory.path().join("playlist.xlsx");
+    playlist.save_to_file(Some(output.display().to_string()), false, false, &OutputFormat::Xlsx)?;
+    assert!(output.is_file());
+    Ok(())
+}
+
+#[test]
+fn default_output_file_name_replaces_path_separators() {
+    let mut playlist = serato_csv_playlist();
+    playlist.name = "Part 1/2".to_string();
+    let path = playlist.get_output_file_path(None, false, &OutputFormat::Csv);
+    assert_eq!(path.file_name().and_then(|name| name.to_str()), Some("Part 1-2.csv"));
 }
