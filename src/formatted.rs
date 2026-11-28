@@ -1,20 +1,31 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use chrono::{NaiveDateTime, NaiveTime};
+
 use super::playlist::Playlist;
 use super::track::Track;
 use super::types::{FileFormat, PlaylistType};
 use super::utils;
 
+/// Format of the start and end times this program writes to a formatted CSV.
+pub const DATETIME_FORMAT: &str = "%Y.%m.%d %H:%M:%S";
+
+/// Format of the start times in formatted CSV files from the legacy Python version.
+const TIME_FORMAT: &str = "%H:%M:%S";
+
 /// Read a formatted CSV playlist file.
+///
+/// Reads both the files this program writes, with the "Playtime", "Start time", and "End time" columns,
+/// and the files of the legacy Python version, which have only the time of day as the start time.
 pub fn read_formatted_csv(path: &Path, data: &[BTreeMap<String, String>]) -> anyhow::Result<Playlist> {
-    // TODO: fix data reading
     let playlist_name = path
         .file_stem()
         .map_or_else(String::new, |stem| stem.to_string_lossy().to_string());
 
-    let playlist_date = None;
-    let tracks = parse_formatted_tracks_from_data(data);
+    let name_date = utils::extract_datetime_from_name(&playlist_name);
+    let tracks = parse_formatted_tracks_from_data(data, name_date);
+    let playlist_date = name_date.or_else(|| tracks.iter().find_map(|track| track.start_time));
     let total_duration = utils::get_total_playtime(&tracks);
     let max_artist_length: usize = tracks.iter().map(Track::artist_length).max().unwrap_or(0);
     let max_title_length: usize = tracks.iter().map(Track::title_length).max().unwrap_or(0);
@@ -34,20 +45,39 @@ pub fn read_formatted_csv(path: &Path, data: &[BTreeMap<String, String>]) -> any
     })
 }
 
-/// Parse track data from dictionary
+/// Parse track data from dictionary.
+///
+/// Rows without an artist or a title, such as the total play time row at the end, are skipped.
+/// A start time with only the time of day gets the playlist date, and is left out when the date is unknown.
 #[must_use]
-pub fn parse_formatted_tracks_from_data(data: &[BTreeMap<String, String>]) -> Vec<Track> {
+pub fn parse_formatted_tracks_from_data(
+    data: &[BTreeMap<String, String>],
+    playlist_date: Option<NaiveDateTime>,
+) -> Vec<Track> {
     let mut tracks: Vec<Track> = Vec::new();
     for row in data {
-        let artist = row.get("Artist").unwrap_or(&String::new()).clone();
-        let name = row.get("Title").unwrap_or(&String::new()).clone();
-        // TODO: parse times
-        // let playtime = row.get("playtime");
-        // let start_time = row.get("start time");
-        // let end_time = row.get("end time");
-        if !artist.is_empty() && !name.is_empty() {
-            tracks.push(Track::new(artist, name));
+        let artist = row.get("Artist").cloned().unwrap_or_default();
+        let title = row.get("Title").cloned().unwrap_or_default();
+        if artist.is_empty() || title.is_empty() {
+            continue;
         }
+        let play_time = row.get("Playtime").and_then(|value| utils::parse_duration(value));
+        let start_time = row
+            .get("Start time")
+            .and_then(|value| parse_datetime(value, playlist_date));
+        let end_time = row
+            .get("End time")
+            .and_then(|value| parse_datetime(value, playlist_date));
+        tracks.push(Track::new_with_time(artist, title, start_time, end_time, play_time));
     }
     tracks
+}
+
+/// Parse a full timestamp, or a time of day combined with the playlist date when it is known.
+fn parse_datetime(value: &str, playlist_date: Option<NaiveDateTime>) -> Option<NaiveDateTime> {
+    let value = value.trim();
+    NaiveDateTime::parse_from_str(value, DATETIME_FORMAT).ok().or_else(|| {
+        let time = NaiveTime::parse_from_str(value, TIME_FORMAT).ok()?;
+        playlist_date.map(|date| NaiveDateTime::new(date.date(), time))
+    })
 }

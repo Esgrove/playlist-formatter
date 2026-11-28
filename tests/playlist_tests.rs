@@ -454,3 +454,44 @@ fn serato_csv_with_only_start_times_uses_the_next_start_time() -> anyhow::Result
     assert_eq!(last.play_time, None);
     Ok(())
 }
+
+#[test]
+fn formatted_csv_play_times() -> anyhow::Result<()> {
+    let playlist = Playlist::new(&TEST_FILES_DIR.join("formatted.csv"))?;
+    let mut reader = csv::Reader::from_path(TEST_FILES_DIR.join("formatted.csv"))?;
+    let expected: Vec<TimeDelta> = reader
+        .records()
+        .map(|record| parse_legacy_playtime(&record.unwrap()[4]))
+        .collect();
+    let play_times: Vec<Option<TimeDelta>> = playlist.tracks.iter().map(|track| track.play_time).collect();
+    let expected_play_times: Vec<Option<TimeDelta>> = expected.iter().copied().map(Some).collect();
+    assert_eq!(play_times, expected_play_times);
+    assert_eq!(playlist.total_duration, Some(expected.iter().copied().sum()));
+    Ok(())
+}
+
+#[test]
+fn formatted_csv_round_trip() -> anyhow::Result<()> {
+    let directory = tempfile::tempdir()?;
+    let original = serato_csv_playlist();
+    let output = directory.path().join("Serato 30.3.2023.csv");
+    original.save_to_file(Some(output.display().to_string()), false, false, &OutputFormat::Csv)?;
+
+    let formatted = Playlist::new(&output)?;
+    assert_eq!(formatted.playlist_type, PlaylistType::Formatted);
+    assert_eq!(formatted.name, "Serato 30.3.2023");
+    assert_eq!(
+        formatted.date.map(|datetime| datetime.date()),
+        NaiveDate::from_ymd_opt(2023, 3, 30)
+    );
+    assert_eq!(formatted.tracks.len(), original.tracks.len());
+    for (read, written) in formatted.tracks.iter().zip(&original.tracks) {
+        assert_eq!(read.artist, written.artist);
+        assert_eq!(read.title, written.title);
+        assert_eq!(read.play_time, written.play_time, "{read}");
+        assert_eq!(read.start_time, written.start_time, "{read}");
+        assert_eq!(read.end_time, written.end_time, "{read}");
+    }
+    assert_eq!(formatted.total_duration, original.total_duration);
+    Ok(())
+}

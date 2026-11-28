@@ -360,10 +360,10 @@ impl Playlist {
             let duration = track.play_time.map_or_else(String::new, utils::formatted_duration);
             let start_time = track
                 .start_time
-                .map_or_else(String::new, |t| t.format("%Y.%m.%d %H:%M:%S").to_string());
+                .map_or_else(String::new, |t| t.format(formatted::DATETIME_FORMAT).to_string());
             let end_time = track
                 .end_time
-                .map_or_else(String::new, |t| t.format("%Y.%m.%d %H:%M:%S").to_string());
+                .map_or_else(String::new, |t| t.format(formatted::DATETIME_FORMAT).to_string());
             writer.write_record([
                 track.artist.clone(),
                 "-".to_string(),
@@ -416,10 +416,10 @@ impl Playlist {
             let duration = track.play_time.map_or(String::new(), utils::formatted_duration);
             let start_time = track
                 .start_time
-                .map_or(String::new(), |t| t.format("%Y.%m.%d %H:%M:%S").to_string());
+                .map_or(String::new(), |t| t.format(formatted::DATETIME_FORMAT).to_string());
             let end_time = track
                 .end_time
-                .map_or(String::new(), |t| t.format("%Y.%m.%d %H:%M:%S").to_string());
+                .map_or(String::new(), |t| t.format(formatted::DATETIME_FORMAT).to_string());
 
             sheet.write_string(row, 0, &track.artist)?;
             sheet.write_string(row, 1, "-")?;

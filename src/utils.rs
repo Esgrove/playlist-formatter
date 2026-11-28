@@ -101,6 +101,30 @@ pub fn formatted_duration(duration: TimeDelta) -> String {
     }
 }
 
+/// Parse a duration written as H:MM:SS or M:SS, the formats `formatted_duration` writes.
+///
+/// Returns `None` for an empty or invalid value.
+#[must_use]
+pub fn parse_duration(value: &str) -> Option<TimeDelta> {
+    let parts: Vec<i64> = value
+        .trim()
+        .split(':')
+        .map(|part| part.parse::<i64>().ok().filter(|number| *number >= 0))
+        .collect::<Option<Vec<i64>>>()?;
+    let (hours, minutes, seconds) = match parts.as_slice() {
+        [minutes, seconds] => (0, *minutes, *seconds),
+        [hours, minutes, seconds] if *minutes < 60 => (*hours, *minutes, *seconds),
+        _ => return None,
+    };
+    if seconds >= 60 {
+        return None;
+    }
+    let duration = TimeDelta::try_hours(hours)?
+        .checked_add(&TimeDelta::try_minutes(minutes)?)?
+        .checked_add(&TimeDelta::try_seconds(seconds)?)?;
+    Some(duration)
+}
+
 pub fn extract_datetime_from_name(input: &str) -> Option<NaiveDateTime> {
     if let Some(caps) = RE_DD_MM_YYYY.captures(input) {
         let day = caps.get(1)?.as_str().parse::<u32>().ok()?;
@@ -266,5 +290,28 @@ mod tests {
         assert_eq!(sanitize_file_name("Serato 30.3.2023"), "Serato 30.3.2023");
         assert_eq!(sanitize_file_name("Part 1/2"), "Part 1-2");
         assert_eq!(sanitize_file_name(r"A\B:C*D?"), "A-B-C-D-");
+    }
+
+    #[test]
+    fn test_parse_duration() {
+        assert_eq!(parse_duration("0:59"), TimeDelta::try_seconds(59));
+        assert_eq!(parse_duration("7:06"), TimeDelta::try_seconds(426));
+        assert_eq!(parse_duration("0:07:06"), TimeDelta::try_seconds(426));
+        assert_eq!(parse_duration("1:00:00"), TimeDelta::try_hours(1));
+        assert_eq!(parse_duration(" 45:00 "), TimeDelta::try_minutes(45));
+        assert_eq!(parse_duration(""), None);
+        assert_eq!(parse_duration("abc"), None);
+        assert_eq!(parse_duration("1:60"), None);
+        assert_eq!(parse_duration("1:60:00"), None);
+        assert_eq!(parse_duration("-1:00"), None);
+        assert_eq!(parse_duration("1:2:3:4"), None);
+    }
+
+    #[test]
+    fn test_parse_duration_reads_formatted_duration() {
+        for seconds in [1, 59, 60, 61, 599, 3599, 3600, 3661, 36_000] {
+            let duration = TimeDelta::try_seconds(seconds).unwrap();
+            assert_eq!(parse_duration(&formatted_duration(duration)), Some(duration));
+        }
     }
 }
