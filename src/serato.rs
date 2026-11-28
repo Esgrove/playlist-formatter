@@ -15,7 +15,10 @@ const MIN_COLUMN_SEPARATOR_SPACES: usize = 2;
 /// Read a Serato CSV playlist file.
 pub fn read_serato_csv(path: &Path, data: &[BTreeMap<String, String>]) -> anyhow::Result<Playlist> {
     let info_row = data.first().context("Serato CSV has no playlist info row")?;
-    let (playlist_name, playlist_date) = parse_serato_playlist_info(info_row);
+    let file_name = path
+        .file_stem()
+        .map_or_else(String::new, |stem| stem.to_string_lossy().to_string());
+    let (playlist_name, playlist_date) = resolve_playlist_name_and_date(info_row, file_name);
     let tracks = parse_serato_tracks_from_data(data, playlist_date);
     let total_duration = utils::get_total_playtime(&tracks);
     let max_artist_length: usize = tracks.iter().map(Track::artist_length).max().unwrap_or(0);
@@ -51,14 +54,8 @@ pub fn read_serato_txt(
     }
 
     let info_row = playlist_rows.first().context("Serato TXT has no playlist info row")?;
-    let (playlist_name, playlist_date) = parse_serato_playlist_info(info_row);
-    let name = if playlist_name.is_empty() { name } else { playlist_name };
-    let date = if playlist_date.is_none() {
-        utils::extract_datetime_from_name(&name)
-    } else {
-        playlist_date
-    };
-    let tracks = parse_serato_tracks_from_data(playlist_rows, playlist_date);
+    let (name, date) = resolve_playlist_name_and_date(info_row, name);
+    let tracks = parse_serato_tracks_from_data(playlist_rows, date);
     let total_duration = utils::get_total_playtime(&tracks);
     let max_artist_length: usize = tracks.iter().map(Track::artist_length).max().unwrap_or(0);
     let max_title_length: usize = tracks.iter().map(Track::title_length).max().unwrap_or(0);
@@ -187,6 +184,22 @@ fn split_fixed_width_line(line: &str, column_starts: &[usize]) -> Vec<String> {
                 .map_or_default(|value| value.iter().collect::<String>().trim().to_string())
         })
         .collect()
+}
+
+/// Get the playlist name and date from the Serato playlist info row,
+/// falling back to the file name for the name and to a date in the name for the date.
+fn resolve_playlist_name_and_date(
+    info_row: &BTreeMap<String, String>,
+    file_name: String,
+) -> (String, Option<NaiveDateTime>) {
+    let (playlist_name, playlist_date) = parse_serato_playlist_info(info_row);
+    let name = if playlist_name.is_empty() {
+        file_name
+    } else {
+        playlist_name
+    };
+    let date = playlist_date.or_else(|| utils::extract_datetime_from_name(&name));
+    (name, date)
 }
 
 fn parse_track_with_time_from_row(start_date: NaiveDate, row: &BTreeMap<String, String>) -> Track {

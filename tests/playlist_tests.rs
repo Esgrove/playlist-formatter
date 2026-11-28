@@ -285,3 +285,36 @@ fn serato_txt_with_byte_order_mark() -> anyhow::Result<()> {
     assert_eq!(playlist.tracks.len(), 1);
     Ok(())
 }
+
+#[test]
+fn serato_txt_track_times_use_the_date_from_the_file_name() -> anyhow::Result<()> {
+    let text = serato_txt(&[
+        ["", "", "", "", "00:00:29", "", ""],
+        ["Song", "Artist", "16.04.53 EEST", "16.05.22 EEST", "00:00:29", "", ""],
+    ]);
+    let playlist = Playlist::from_txt_str(&text, Path::new("party 8.3.2024.txt"))?;
+    let date = NaiveDate::from_ymd_opt(2024, 3, 8).unwrap();
+    assert_eq!(playlist.name, "party 8.3.2024");
+    assert_eq!(playlist.date.map(|datetime| datetime.date()), Some(date));
+    let track = &playlist.tracks[0];
+    assert_eq!(track.start_time, Some(date.and_hms_opt(16, 4, 53).unwrap()));
+    assert_eq!(track.end_time, Some(date.and_hms_opt(16, 5, 22).unwrap()));
+    Ok(())
+}
+
+#[test]
+fn serato_csv_uses_the_file_name_without_a_playlist_name() -> anyhow::Result<()> {
+    let csv = "\"name\",\"artist\",\"start time\",\"end time\",\"playtime\"
+\"\",\"\",\"\",\"\",\"\"
+\"Song\",\"Artist\",\"16.04.53 EEST\",\"16.05.22 EEST\",\"00:00:29\"
+";
+    let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("party 8.3.2024.csv"))?;
+    let date = NaiveDate::from_ymd_opt(2024, 3, 8).unwrap();
+    assert_eq!(playlist.name, "party 8.3.2024");
+    assert_eq!(playlist.date.map(|datetime| datetime.date()), Some(date));
+    assert_eq!(
+        playlist.tracks[0].start_time,
+        Some(date.and_hms_opt(16, 4, 53).unwrap())
+    );
+    Ok(())
+}
