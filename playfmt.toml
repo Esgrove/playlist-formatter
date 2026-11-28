@@ -1,0 +1,13 @@
+# Example user config for playfmt.
+# Copy this file to ~/.config/playfmt.toml,
+# or set the PLAYFMT_CONFIG environment variable to the path of a config file.
+# Command line options take precedence over these settings.
+
+# Default directory for saved playlists.
+# Without it, playlists are saved to ~/Dropbox/DJ/PLAYLIST when that directory exists,
+# and otherwise next to the input playlist file.
+# A leading ~ expands to the home directory.
+# save_dir = "~/Music/Playlists"
+
+# Output format when the output file has no supported extension: "txt", "csv", or "xlsx".
+# output_format = "csv"

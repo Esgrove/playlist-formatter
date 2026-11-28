@@ -9,13 +9,14 @@ use log::LevelFilter;
 
 use crate::cli::{Args, CliConfig, FormattingStyle, Level};
 
+use playlist_formatter::config::UserConfig;
 use playlist_formatter::playlist::{Playlist, SaveOptions};
 
 fn main() -> Result<()> {
     let args = Args::parse();
     init_logger(args.log.as_ref());
     let absolute_input_path = parse_input_path(&args.file)?;
-    let config = CliConfig::from_args(args);
+    let config = CliConfig::from_args(args, UserConfig::load()?);
     let playlist = Playlist::new(&absolute_input_path)?;
 
     if config.style == FormattingStyle::Pretty {
@@ -31,7 +32,7 @@ fn main() -> Result<()> {
     if config.save {
         playlist.save_to_file(&SaveOptions {
             path: config.output_path,
-            save_dir: None,
+            save_dir: config.save_dir,
             use_default_dir: config.default,
             overwrite: config.force,
             format: config.output_format,
@@ -60,12 +61,11 @@ fn init_logger(log_level: Option<&Level>) {
     log::debug!("Using log level: {log_level_filter}");
 }
 
-fn parse_input_path(input: &str) -> Result<PathBuf> {
-    let input_file = input.trim();
-    if input_file.is_empty() {
+fn parse_input_path(input: &Path) -> Result<PathBuf> {
+    if input.as_os_str().is_empty() {
         anyhow::bail!("Empty input file");
     }
-    let filepath = Path::new(input_file);
+    let filepath = input;
     if !filepath.is_file() {
         anyhow::bail!(
             "File does not exist or is not accessible: '{}'",

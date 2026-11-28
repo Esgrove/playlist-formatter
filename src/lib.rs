@@ -1,3 +1,4 @@
+pub mod config;
 pub mod formatted;
 pub mod playlist;
 pub mod rekordbox;

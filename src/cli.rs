@@ -1,6 +1,11 @@
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+use std::str::FromStr;
+
 use clap::Parser;
 use strum_macros::Display;
 
+use playlist_formatter::config::UserConfig;
 use playlist_formatter::types::OutputFormat;
 
 /// DJ playlist formatting utility
@@ -15,7 +20,7 @@ use playlist_formatter::types::OutputFormat;
 )]
 pub struct Args {
     /// Playlist file to process
-    pub file: String,
+    pub file: PathBuf,
 
     /// Optional output path to save playlist to
     output: Option<String>,
@@ -82,21 +87,33 @@ pub enum FormattingStyle {
     Pretty,
 }
 
+/// Settings for one run, combined from the command line arguments and the user config file.
 #[derive(Default, Debug, Clone)]
 #[allow(clippy::struct_excessive_bools)]
 pub struct CliConfig {
+    /// Put the output file in the default directory.
     pub default: bool,
+    /// Overwrite an existing output file.
     pub force: bool,
+    /// Do not print the playlist.
     pub quiet: bool,
+    /// Save the formatted playlist to a file.
     pub save: bool,
+    /// How to print the playlist.
     pub style: FormattingStyle,
+    /// Output file name or path.
     pub output_path: Option<String>,
+    /// Default directory for the output file from the user config.
+    pub save_dir: Option<PathBuf>,
+    /// Output format when the output path has no supported extension.
     pub output_format: OutputFormat,
 }
 
 impl CliConfig {
-    /// Create config from command line args.
-    pub fn from_args(args: Args) -> Self {
+    /// Create config from command line args and the user config file.
+    ///
+    /// Command line arguments take precedence over the user config.
+    pub fn from_args(args: Args, user_config: UserConfig) -> Self {
         let style = if args.basic {
             FormattingStyle::Basic
         } else if args.numbered {
@@ -116,6 +133,14 @@ impl CliConfig {
             (false, None)
         };
 
+        if let (Some(format), Some(extension_format)) = (
+            &args.output_format,
+            output_path.as_deref().and_then(extension_output_format),
+        ) && *format != extension_format
+        {
+            log::warn!("Saving as {extension_format} to match the output file extension instead of {format}");
+        }
+
         Self {
             force: args.force,
             default: args.default,
@@ -123,7 +148,8 @@ impl CliConfig {
             save,
             style,
             output_path,
-            output_format: args.output_format.unwrap_or_default(),
+            save_dir: user_config.save_dir,
+            output_format: args.output_format.or(user_config.output_format).unwrap_or_default(),
         }
     }
 }
@@ -140,48 +166,37 @@ impl Level {
     }
 }
 
+/// Get the output format that the extension of an output path selects, if it is a supported one.
+fn extension_output_format(path: &str) -> Option<OutputFormat> {
+    Path::new(path.trim())
+        .extension()
+        .and_then(OsStr::to_str)
+        .and_then(|extension| OutputFormat::from_str(extension).ok())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Parse the command line arguments after the program name.
+    fn parse(arguments: &[&str]) -> Args {
+        Args::try_parse_from(std::iter::once("playfmt").chain(arguments.iter().copied())).unwrap()
+    }
+
     #[test]
     fn cli_config_basic() {
-        // Simulating "--basic"
-        let args = Args {
-            file: "playlist.txt".into(),
-            output: None,
-            default: false,
-            force: false,
-            log: None,
-            basic: true,
-            numbered: false,
-            quiet: false,
-            save: None,
-            output_format: None,
-        };
-        let config = CliConfig::from_args(args);
+        let config = CliConfig::from_args(parse(&["playlist.txt", "--basic"]), UserConfig::default());
         assert_eq!(config.style, FormattingStyle::Basic);
         assert_eq!(config.output_path, None);
+        assert!(!config.save);
     }
 
     #[test]
     fn cli_config_with_output_and_force() {
-        // Simulating "--output some/path --force"
-        let args = Args {
-            file: "playlist.txt".into(),
-            output: Some("some/path/playlist-2024".into()),
-            default: false,
-            force: true,
-            log: None,
-            basic: false,
-            numbered: false,
-            quiet: false,
-            save: None,
-            output_format: None,
-        };
-
-        let config = CliConfig::from_args(args);
-
+        let config = CliConfig::from_args(
+            parse(&["playlist.txt", "some/path/playlist-2024", "--force"]),
+            UserConfig::default(),
+        );
         assert!(config.force);
         assert!(config.save);
         assert_eq!(config.output_path, Some("some/path/playlist-2024".into()));
@@ -189,45 +204,59 @@ mod tests {
 
     #[test]
     fn cli_config_with_save() {
-        // Simulating "--save"
-        let args = Args {
-            file: "playlist.txt".into(),
-            output: None,
-            default: false,
-            force: false,
-            log: None,
-            basic: false,
-            numbered: false,
-            quiet: false,
-            save: Some(None),
-            output_format: None,
-        };
-
-        let config = CliConfig::from_args(args);
-
+        let config = CliConfig::from_args(parse(&["playlist.txt", "--save"]), UserConfig::default());
         assert!(config.save);
         assert_eq!(config.output_path, None);
     }
 
     #[test]
     fn cli_config_with_save_with_path() {
-        // Simulating "--save playlist1.csv"
-        let args = Args {
-            file: "playlist.txt".into(),
-            output: None,
-            default: false,
-            force: false,
-            log: None,
-            basic: false,
-            numbered: false,
-            quiet: false,
-            save: Some(Some("playlist1.csv".to_string())),
-            output_format: None,
-        };
-
-        let config = CliConfig::from_args(args);
-
+        let config = CliConfig::from_args(
+            parse(&["playlist.txt", "--save", "playlist1.csv"]),
+            UserConfig::default(),
+        );
         assert!(config.save);
         assert_eq!(config.output_path, Some("playlist1.csv".to_string()));
+    }
+
+    #[test]
+    fn save_and_output_path_conflict() {
+        assert!(Args::try_parse_from(["playfmt", "playlist.txt", "out.csv", "--save", "other.csv"]).is_err());
+    }
+
+    #[test]
+    fn output_format_defaults_to_xlsx() {
+        let config = CliConfig::from_args(parse(&["playlist.txt"]), UserConfig::default());
+        assert_eq!(config.output_format, OutputFormat::Xlsx);
+        assert_eq!(config.save_dir, None);
+    }
+
+    #[test]
+    fn user_config_sets_the_defaults() {
+        let user_config = UserConfig {
+            save_dir: Some(PathBuf::from("/music/playlists")),
+            output_format: Some(OutputFormat::Csv),
+        };
+        let config = CliConfig::from_args(parse(&["playlist.txt"]), user_config);
+        assert_eq!(config.output_format, OutputFormat::Csv);
+        assert_eq!(config.save_dir, Some(PathBuf::from("/music/playlists")));
+    }
+
+    #[test]
+    fn command_line_output_format_takes_precedence_over_user_config() {
+        let user_config = UserConfig {
+            save_dir: None,
+            output_format: Some(OutputFormat::Csv),
+        };
+        let config = CliConfig::from_args(parse(&["playlist.txt", "--type", "txt"]), user_config);
+        assert_eq!(config.output_format, OutputFormat::Txt);
+    }
+
+    #[test]
+    fn extension_selects_the_output_format() {
+        assert_eq!(extension_output_format("mix.csv"), Some(OutputFormat::Csv));
+        assert_eq!(extension_output_format("dir/mix.XLSX"), Some(OutputFormat::Xlsx));
+        assert_eq!(extension_output_format("Mix 30.3.2023"), None);
+        assert_eq!(extension_output_format("mix"), None);
     }
 }

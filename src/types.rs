@@ -2,6 +2,7 @@ use std::str::FromStr;
 
 use anyhow::anyhow;
 use clap::ValueEnum;
+use serde::Deserialize;
 use strum_macros::{Display, EnumIter};
 
 /// Playlist file type
@@ -12,7 +13,8 @@ pub enum FileFormat {
 }
 
 /// Export file type
-#[derive(Debug, Clone, PartialEq, Eq, Default, EnumIter, Display, ValueEnum)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, EnumIter, Display, ValueEnum, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum OutputFormat {
     Txt,
     Csv,

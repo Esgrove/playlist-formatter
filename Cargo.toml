@@ -24,8 +24,10 @@ home = "0.5.12"
 log = "0.4.35"
 regex = "1.13.2"
 rust_xlsxwriter = { version = "0.104.0", features = ["chrono"] }
+serde = { version = "1.0.229", features = ["derive"] }
 strum = { version = "0.28.0", features = ["derive"] }
 strum_macros = "0.28.0"
+toml = "1.2.3"
 
 [[bin]]
 name = "playfmt"

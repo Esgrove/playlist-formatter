@@ -10,6 +10,55 @@ It is a Rust CLI, `playfmt`, which supports:
 
 > **Note**: Expects Finnish time and date formatting and might not work fully in case timestamps are in a different format
 
+## Usage
+
+```console
+$ playfmt -h
+DJ playlist formatting utility
+
+Usage: playfmt [OPTIONS] <FILE> [OUTPUT]
+
+Arguments:
+  <FILE>    Playlist file to process
+  [OUTPUT]  Optional output path to save playlist to
+
+Options:
+  -l, --log <LEVEL>           Log level [possible values: trace, debug, info, warn, error]
+  -t, --type <OUTPUT_FORMAT>  Output format [possible values: txt, csv, xlsx]
+  -d, --default               Use default save directory
+  -f, --force                 Overwrite an existing output file
+  -b, --basic                 Use basic print formatting style
+  -n, --numbered              Use numbered print formatting style
+  -q, --quiet                 Don't print playlist
+  -s, --save [<OUTPUT_FILE>]  Save formatted playlist to file
+  -h, --help                  Print help (see more with '--help')
+  -V, --version               Print version
+```
+
+The playlist is printed as a table by default,
+or as plain `artist - title` lines with `--basic` and `--numbered`.
+Giving an output path or `--save` saves the formatted playlist as TXT, CSV, or XLSX.
+The output format comes from the output file extension,
+then from `--type`, and defaults to XLSX.
+Without an output path, the file is named after the playlist and saved to the default directory.
+`--default` also moves an output file given with a directory to the default directory.
+
+The default directory is the `save_dir` from the config file,
+then `~/Dropbox/DJ/PLAYLIST` when it exists,
+and otherwise the directory of the input playlist.
+
+### Config file
+
+`playfmt` reads its settings from `~/.config/playfmt.toml`,
+or from the file the `PLAYFMT_CONFIG` environment variable names.
+See [playfmt.toml](playfmt.toml) for an example.
+Command line options take precedence over the config file.
+
+```toml
+save_dir = "~/Music/Playlists"
+output_format = "csv"
+```
+
 ## Build
 
 Using helper script, which will move the release executable to the repo root:
