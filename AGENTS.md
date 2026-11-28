@@ -50,8 +50,16 @@ prek run --files <paths>
 # Install playfmt with cargo install
 ./install.sh
 
-# Install the Python dependencies with Poetry (Python 3.11 or newer)
-poetry install
+# Install the Python dependencies with uv (Python 3.11 or newer)
+uv sync
+
+# Run the legacy Python GUI, or the CLI when given a playlist file
+uv run playlist_tool.py [playlist]
+
+# Format, lint, and type-check the Python code
+uv run ruff format
+uv run ruff check --fix
+uv run ty check
 ```
 
 ## Code Style
@@ -63,7 +71,7 @@ poetry install
 - Use `anyhow` for errors, `clap` derive macros for arguments,
   `log` with `env_logger` for logging, and `colored` for terminal output.
 - Keep playlist logic in the library and the binary focused on arguments and output.
-- Python follows the ruff settings in `pyproject.toml` (120 columns).
+- Python follows the ruff and ty settings in `pyproject.toml` (120 columns).
   Change the legacy Python app only when a task names it.
 - Update `README.md` when CLI options or supported formats change.
 - Use semantic line breaks in Markdown, comments, and doc comments.

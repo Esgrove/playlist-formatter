@@ -22,7 +22,7 @@ Accept these scope selectors, case-insensitively:
 - `rust`: the maintained `playfmt` CLI and library in `src/`, the integration tests and fixtures in `tests/`,
   `Cargo.toml`, `Cargo.lock`, and the shell scripts.
 - `python`: the legacy PyQt6 GUI and CLI in `PlaylistFormatter/`, `playlist_tool.py`, `playlist_tool.bat`,
-  `pyproject.toml`, and `poetry.lock`.
+  `pyproject.toml`, and `uv.lock`.
 
 Shared support is in scope only where it affects the selected area.
 Read callers, consumers, and counterpart implementations as needed to establish behavior,

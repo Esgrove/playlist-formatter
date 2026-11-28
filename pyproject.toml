@@ -1,153 +1,49 @@
-[tool.poetry]
+[project]
 name = "playlist_formatter"
 version = "2.0.1"
 description = "Tool for auto-formatting DJ playlists exported from DJ software."
-authors = ["Akseli Lukkarila <esgrove@outlook.com>"]
+authors = [{ name = "Akseli Lukkarila", email = "esgrove@outlook.com" }]
 license = "MIT"
 readme = "README.md"
-homepage = "https://github.com/Esgrove/playlist_tool"
-repository = "https://github.com/Esgrove/playlist_tool"
 keywords = ["DJ", "playlist"]
+requires-python = ">=3.11"
+dependencies = [
+    "chardet>=5.2.0,<6",
+    "colorama>=0.4.6,<0.5",
+    "darkdetect>=0.8.0,<0.9",
+    "PyQt6>=6.7.1,<7",
+    "titlecase>=2.4.1,<3",
+]
 
-[build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
+[project.urls]
+Homepage = "https://github.com/Esgrove/playlist_tool"
+Repository = "https://github.com/Esgrove/playlist_tool"
 
-[tool.poetry.dependencies]
-python = "^3.11"
-chardet = "^5.2.0"
-colorama = "^0.4.6"
-darkdetect = "^0.8.0"
-PyQt6 = "^6.7.1"
-titlecase = "^2.4.1"
-
-[tool.poetry.dev-dependencies]
-ruff = "^0.6.3"
-
-[tool.black]
-# https://black.readthedocs.io/en/stable/usage_and_configuration/the_basics.html#configuration-via-a-file
-line-length = 120
-target-version = ["py311", "py312"]
-include = '\.pyi?$'
-extend-exclude = '''
-(
-    venv*
-)
-'''
+[dependency-groups]
+dev = [
+    "ruff>=0.17.6",
+    "ty>=0.0.112",
+]
 
 [tool.ruff]
-# https://github.com/charliermarsh/ruff#configuration
-include = ["*.py", "*.pyi", "**/pyproject.toml"]
-extend-include = ["*.ipynb"]
+# https://docs.astral.sh/ruff/configuration/
 target-version = "py311"
 line-length = 120
+extend-exclude = ["venv*"]
 
 [tool.ruff.lint]
-exclude = [
-    "__pypackages__",
-    "_build",
-    ".bzr",
-    ".direnv",
-    ".eggs",
-    ".git",
-    ".hg",
-    ".mypy_cache",
-    ".nox",
-    ".pants.d",
-    ".ruff_cache",
-    ".svn",
-    ".tox",
-    ".venv",
-    "*.ipynb",
-    "buck-out",
-    "build",
-    "dist",
-    "node_modules",
-    "venv*",
-]
-ignore = []
-per-file-ignores = {}
 # https://docs.astral.sh/ruff/rules/
 select = ["E4", "E7", "E9", "F", "W", "N", "UP", "I"]
-
-# Allow unused variables when underscore-prefixed.
-dummy-variable-rgx = "^(_+|(_+[a-zA-Z0-9_]*[a-zA-Z0-9]+?))$"
-
-# Allow autofix for all enabled rules (when `--fix`) is provided.
-fixable = [
-    "A",
-    "B",
-    "C",
-    "D",
-    "E",
-    "F",
-    "G",
-    "I",
-    "N",
-    "Q",
-    "S",
-    "T",
-    "W",
-    "ANN",
-    "ARG",
-    "BLE",
-    "COM",
-    "DJ",
-    "DTZ",
-    "EM",
-    "ERA",
-    "EXE",
-    "FBT",
-    "ICN",
-    "INP",
-    "ISC",
-    "NPY",
-    "PD",
-    "PGH",
-    "PIE",
-    "PL",
-    "PT",
-    "PTH",
-    "PYI",
-    "RET",
-    "RSE",
-    "RUF",
-    "SIM",
-    "SLF",
-    "TCH",
-    "TID",
-    "TRY",
-    "UP",
-    "YTT",
-]
-unfixable = []
 
 [tool.ruff.lint.isort]
 # https://docs.astral.sh/ruff/settings/#lintisort
 combine-as-imports = true
 lines-between-types = 1
 order-by-type = true
-known-first-party = ["src"]
-section-order = [
-    "future",
-    "standard-library",
-    "third-party",
-    "first-party",
-    "local-folder",
-]
+known-first-party = ["PlaylistFormatter"]
 
-[tool.isort]
-# https://pycqa.github.io/isort/docs/configuration/options.html
-# profile = "black"
-# manually specifying black compatibility to override line length
-combine_as_imports = true
-ensure_newline_before_comments = true
-extend_skip = [".idea", ".vscode", ".venv", "venv"]
-extend_skip_glob = ["venv*"]
-force_grid_wrap = 0
-include_trailing_comma = true
-line_length = 120
-multi_line_output = 3
-py_version = 311
-sections = ["FUTURE", "STDLIB", "THIRDPARTY", "FIRSTPARTY", "LOCALFOLDER"]
-use_parentheses = true
+[[tool.ty.overrides]]
+# The PyQt6 stubs type widget getters such as `style()`, `menuBar()`, and `addMenu()` as optional,
+# although they always return a widget for a constructed main window.
+include = ["PlaylistFormatter/PlaylistGui.py"]
+rules = { missing-union-attribute = "ignore" }

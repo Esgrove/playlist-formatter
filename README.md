@@ -76,10 +76,19 @@ Python version supports:
 ### Python dependencies
 
 - Python 3.11+ required (primarily due to use of `Self` type hinting)
-- Poetry
+- [uv](https://docs.astral.sh/uv/)
 
 ```shell
-poetry install
+uv sync
+uv run playlist_tool.py
+```
+
+Format, lint, and type-check the Python code with ruff and ty:
+
+```shell
+uv run ruff format
+uv run ruff check --fix
+uv run ty check
 ```
 
 ### Looks like

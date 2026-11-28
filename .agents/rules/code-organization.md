@@ -69,8 +69,8 @@ Declaration sorting is subordinate to correctness and lifetime or initialization
 
 ## Python
 
-- Python 3.11 or newer, with dependencies managed by Poetry in `pyproject.toml` and `poetry.lock`.
-- Format and lint with ruff through the pre-commit hooks, using the settings in `pyproject.toml`.
+- Python 3.11 or newer, with dependencies managed by uv in `pyproject.toml` and `uv.lock`.
+- Format and lint with ruff and type-check with ty, using the settings in `pyproject.toml`.
 - Keep the GUI (`PlaylistGui.py`) and CLI (`PlaylistCli.py`) thin over `PlaylistFormatter.py`.
 
 ## Tests

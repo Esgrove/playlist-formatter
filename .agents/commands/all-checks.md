@@ -24,14 +24,14 @@ Accept these scope selectors, case-insensitively:
 - `rust`: the maintained `playfmt` CLI and library in `src/`, the integration tests and fixtures in `tests/`,
   `Cargo.toml`, `Cargo.lock`, and the shell scripts.
 - `python`: the legacy PyQt6 GUI and CLI in `PlaylistFormatter/`, `playlist_tool.py`, `playlist_tool.bat`,
-  `pyproject.toml`, and `poetry.lock`.
+  `pyproject.toml`, and `uv.lock`.
 
 Read root `AGENTS.md`, `README.md`, `build.sh`, `install.sh`, `common.sh`, `.github/workflows/rust.yml`,
 and the pre-commit configuration before running commands.
 The current scripts are authoritative if this checklist becomes stale.
 
 1. Record `git status --short`, the host OS and architecture, and the available toolchain versions
-   (`cargo`, `rustc`, `python3`, `poetry`, and `prek`).
+   (`cargo`, `rustc`, `python3`, `uv`, and `prek`).
    Preserve existing work.
    Do not stage, commit, or run destructive Git commands.
    Do not clean build directories unless a check requires it.
@@ -53,7 +53,7 @@ The current scripts are authoritative if this checklist becomes stale.
 Run from the repository root, scoped to the selected area:
 
 - **Rust formatting**: `cargo fmt --check` (or `cargo fmt` when fixing).
-- **Python formatting**: `prek run ruff-format --all-files`.
+- **Python formatting**: `uv run --locked ruff format --check` (or `uv run --locked ruff format` when fixing).
 - Keep semantic line breaks in touched Markdown, and check `.agents/commands/` and `.agents/rules/` as well.
 - Do not use autofixing pre-commit hooks in `check-only` mode.
   In fix mode, run `prek run --all-files` as a final check and review any hook edits before finishing.
@@ -71,14 +71,14 @@ Report the platforms that were not checked locally as unavailable.
 
 ## Python app
 
-The legacy Python app uses Poetry (`pyproject.toml` and `poetry.lock`) and has no automated tests.
-Ruff is configured in `pyproject.toml` and runs through the pre-commit hooks.
+The legacy Python app uses uv (`pyproject.toml` and `uv.lock`) and has no automated tests.
+Ruff and ty are configured in `pyproject.toml` and installed in the `dev` dependency group.
 
-1. `prek run ruff-format --all-files` (the hook runs `ruff format --check`).
-2. `prek run ruff --all-files` in fix mode.
-   The hook applies fixes, so in `check-only` mode run `poetry run ruff check .` instead,
-   or report the lint as blocked when Poetry is not installed.
-3. `prek run check-ast --all-files`.
+1. `uv run --locked ruff format --check` (or `uv run --locked ruff format` when fixing).
+2. `uv run --locked ruff check` (add `--fix` when fixing).
+3. `uv run --locked ty check`.
+
+Report these as blocked when uv is not installed.
 
 ## Completion and reporting
 
