@@ -39,8 +39,126 @@ impl Playlist {
     /// Initialize playlist from given filepath
     pub fn new(file: &Path) -> Result<Self> {
         match utils::playlist_format(file)? {
-            FileFormat::Csv => Self::read_csv(file),
-            FileFormat::Txt => Self::read_txt(file),
+            FileFormat::Csv => {
+                let reader =
+                    File::open(file).with_context(|| format!("Failed to open CSV file: '{}'", file.display()))?;
+                Self::from_csv_reader(reader, file)
+            }
+            FileFormat::Txt => {
+                let reader =
+                    File::open(file).with_context(|| format!("Failed to open TXT file: '{}'", file.display()))?;
+                // Rekordbox encodes txt files in UTF-16 :(
+                let mut decoder = DecodeReaderBytes::new(reader);
+                let mut text = String::new();
+                decoder.read_to_string(&mut text)?;
+                Self::from_txt_str(&text, file)
+            }
+        }
+    }
+
+    /// Parse a TXT playlist from its decoded text content.
+    ///
+    /// This can be either a Rekordbox or Serato exported playlist.
+    /// The `path` gives the playlist name and is stored in the playlist, but is not read.
+    pub fn from_txt_str(text: &str, path: &Path) -> Result<Self> {
+        let lines = Self::read_txt_lines(text);
+        log::trace!("Lines ({}):", lines.len());
+        log::trace!("{lines:#?}");
+
+        // Map each header name to the column index they correspond to in the data, for example:
+        // {"#": 0, "Artist": 1, "Track Title": 2}
+        let header_map: BTreeMap<String, usize> = {
+            let headers = &lines[0];
+            headers
+                .iter()
+                .enumerate()
+                .map(|(index, value)| (value.clone(), index))
+                .collect()
+        };
+        log::trace!("txt headers ({}): {:?}", header_map.keys().len(), header_map.keys());
+
+        // Map track data to a dictionary (header key: track value)
+        let data: Vec<BTreeMap<String, String>> = {
+            lines[1..]
+                .iter()
+                .map(|line| {
+                    let mut items: BTreeMap<String, String> = BTreeMap::new();
+                    // header map contains the index of the value corresponding to the key
+                    for (key, index) in &header_map {
+                        let value = &line[*index];
+                        items.insert(key.clone(), value.clone());
+                    }
+                    items
+                })
+                .collect()
+        };
+
+        log::trace!("Rows ({}):", data.len());
+        for row in &data {
+            log::trace!("{row:#?}");
+        }
+
+        // Drop the file extension from file name
+        let name = path
+            .with_extension("")
+            .file_name()
+            .ok_or_else(|| anyhow!("File name not found after dropping extension"))?
+            .to_str()
+            .ok_or_else(|| anyhow!("File name contains invalid Unicode"))?
+            .to_string();
+
+        // Check the playlist type
+        if header_map.contains_key("name") {
+            log::debug!("Detected Serato TXT");
+            serato::read_serato_txt(path, name, &header_map, &data)
+        } else if header_map.contains_key("#") {
+            // Rekordbox txt: first line contains headers, line starts with '#'.
+            log::debug!("Detected Rekordbox TXT");
+            rekordbox::read_rekordbox_txt(path, name, &header_map, &data)
+        } else {
+            anyhow::bail!("Input file does not seem to be a valid Serato or Rekordbox txt playlist");
+        }
+    }
+
+    /// Parse a CSV playlist from a reader.
+    ///
+    /// This can be either a Serato playlist or an already formatted file.
+    /// The `path` gives the playlist name and is stored in the playlist, but is not read.
+    pub fn from_csv_reader<R: Read>(input: R, path: &Path) -> Result<Self> {
+        let mut reader = Reader::from_reader(input);
+
+        // map each header name to the column index they correspond to in the data, for example:
+        // {"name": 0, "artist": 1, "start time": 2}
+        let header_map: BTreeMap<String, usize> = {
+            let headers = reader.headers()?;
+            headers
+                .iter()
+                .enumerate()
+                .map(|(index, value)| (value.to_string(), index))
+                .collect()
+        };
+
+        log::trace!("CSV headers ({}): {:?}", header_map.keys().len(), header_map.keys());
+
+        let data = Self::map_track_data(&mut reader, &header_map);
+        log::trace!("Rows ({}):", data.len());
+        for row in &data {
+            log::trace!("{row:?}");
+        }
+
+        // Check if this is an already-formatted CSV
+        let formatted_fields = ["Artist", "", "Title"];
+        if formatted_fields.into_iter().all(|field| header_map.contains_key(field)) {
+            formatted::read_formatted_csv(path, &data)
+        } else {
+            // This should be a Serato CSV
+            let required_serato_fields = ["name", "artist"];
+            for field in required_serato_fields {
+                if !header_map.contains_key(field) {
+                    anyhow::bail!("Serato CSV missing required field: '{field}'")
+                }
+            }
+            serato::read_serato_csv(path, &data)
         }
     }
 
@@ -335,118 +453,9 @@ impl Playlist {
         Ok(())
     }
 
-    /// Read a .txt playlist file.
-    /// This can be either a Rekordbox or Serato exported playlist.
-    fn read_txt(path: &Path) -> Result<Self> {
-        let file = File::open(path)?;
-        // Rekordbox encodes txt files in UTF-16 :(
-        let mut decoder = DecodeReaderBytes::new(file);
-        let mut dest = String::new();
-        decoder.read_to_string(&mut dest)?;
-
-        let lines = Self::read_txt_lines(&dest);
-        log::trace!("Lines ({}):", lines.len());
-        log::trace!("{lines:#?}");
-
-        // Map each header name to the column index they correspond to in the data, for example:
-        // {"#": 0, "Artist": 1, "Track Title": 2}
-        let header_map: BTreeMap<String, usize> = {
-            let headers = &lines[0];
-            headers
-                .iter()
-                .enumerate()
-                .map(|(index, value)| (value.clone(), index))
-                .collect()
-        };
-        log::trace!("txt headers ({}): {:?}", header_map.keys().len(), header_map.keys());
-
-        // Map track data to a dictionary (header key: track value)
-        let data: Vec<BTreeMap<String, String>> = {
-            lines[1..]
-                .iter()
-                .map(|line| {
-                    let mut items: BTreeMap<String, String> = BTreeMap::new();
-                    // header map contains the index of the value corresponding to the key
-                    for (key, index) in &header_map {
-                        let value = &line[*index];
-                        items.insert(key.clone(), value.clone());
-                    }
-                    items
-                })
-                .collect()
-        };
-
-        log::trace!("Rows ({}):", data.len());
-        for row in &data {
-            log::trace!("{row:#?}");
-        }
-
-        // Drop the file extension from file name
-        let name = path
-            .with_extension("")
-            .file_name()
-            .ok_or_else(|| anyhow!("File name not found after dropping extension"))?
-            .to_str()
-            .ok_or_else(|| anyhow!("File name contains invalid Unicode"))?
-            .to_string();
-
-        // Check the playlist type
-        if header_map.contains_key("name") {
-            log::debug!("Detected Serato TXT");
-            serato::read_serato_txt(path, name, &header_map, &data)
-        } else if header_map.contains_key("#") {
-            // Rekordbox txt: first line contains headers, line starts with '#'.
-            log::debug!("Detected Rekordbox TXT");
-            rekordbox::read_rekordbox_txt(path, name, &header_map, &data)
-        } else {
-            anyhow::bail!("Input file does not seem to be a valid Serato or Rekordbox txt playlist");
-        }
-    }
-
-    /// Read a .csv playlist file.
-    /// This can be either a Serato playlist or an already formatted file.
-    fn read_csv(path: &Path) -> Result<Self> {
-        let mut reader =
-            Reader::from_path(path).with_context(|| format!("Failed to open CSV file: '{}'", path.display()))?;
-
-        // map each header name to the column index they correspond to in the data, for example:
-        // {"name": 0, "artist": 1, "start time": 2}
-        let header_map: BTreeMap<String, usize> = {
-            let headers = reader.headers()?;
-            headers
-                .iter()
-                .enumerate()
-                .map(|(index, value)| (value.to_string(), index))
-                .collect()
-        };
-
-        log::trace!("CSV headers ({}): {:?}", header_map.keys().len(), header_map.keys());
-
-        let data = Self::map_track_data(&mut reader, &header_map);
-        log::trace!("Rows ({}):", data.len());
-        for row in &data {
-            log::trace!("{row:?}");
-        }
-
-        // Check if this is an already-formatted CSV
-        let formatted_fields = ["Artist", "", "Title"];
-        if formatted_fields.into_iter().all(|field| header_map.contains_key(field)) {
-            formatted::read_formatted_csv(path, &data)
-        } else {
-            // This should be a Serato CSV
-            let required_serato_fields = ["name", "artist"];
-            for field in required_serato_fields {
-                if !header_map.contains_key(field) {
-                    anyhow::bail!("Serato CSV missing required field: '{field}'")
-                }
-            }
-            serato::read_serato_csv(path, &data)
-        }
-    }
-
     /// Map track data to a dictionary (header key: track value).
-    fn map_track_data(
-        reader: &mut Reader<File>,
+    fn map_track_data<R: Read>(
+        reader: &mut Reader<R>,
         header_map: &BTreeMap<String, usize>,
     ) -> Vec<BTreeMap<String, String>> {
         reader
