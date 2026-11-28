@@ -17,6 +17,13 @@ use strum::IntoEnumIterator;
 use super::track::Track;
 use super::types::FileFormat;
 
+/// Placeholder date for the track times of a playlist that has no date.
+///
+/// The tracks keep their times of day on this date,
+/// so the play times can be calculated and the tracks stay in order.
+/// The output has only the time of day for a playlist without a date.
+pub const PLACEHOLDER_DATE: Date = jiff::civil::date(1970, 1, 1);
+
 /// Number of seconds in a day, the unit of Excel time values.
 const SECONDS_PER_DAY: f64 = 86_400.0;
 

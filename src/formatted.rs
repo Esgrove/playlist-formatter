@@ -13,8 +13,9 @@ use super::utils;
 /// Format of the start and end times this program writes to a formatted CSV.
 pub const DATETIME_FORMAT: &str = "%Y.%m.%d %H:%M:%S";
 
-/// Format of the start times in formatted CSV files from the legacy Python version.
-const TIME_FORMAT: &str = "%H:%M:%S";
+/// Format of the start and end times this program writes to a formatted CSV for a playlist without a date,
+/// and of the start times in formatted CSV files from the legacy Python version.
+pub const TIME_FORMAT: &str = "%H:%M:%S";
 
 /// Read a formatted CSV playlist file.
 ///
@@ -28,7 +29,12 @@ pub fn read_formatted_csv(path: &Path, data: &[BTreeMap<String, String>]) -> Pla
 
     let name_date = utils::extract_datetime_from_name(&playlist_name);
     let tracks = parse_formatted_tracks_from_data(data, name_date);
-    let playlist_date = name_date.or_else(|| tracks.iter().find_map(|track| track.start_time));
+    let playlist_date = name_date.or_else(|| {
+        tracks
+            .iter()
+            .find_map(|track| track.start_time)
+            .filter(|start| start.date() != utils::PLACEHOLDER_DATE)
+    });
     let total_duration = utils::get_total_playtime(&tracks);
     let max_artist_length: usize = tracks.iter().map(Track::artist_length).max().unwrap_or(0);
     let max_title_length: usize = tracks.iter().map(Track::title_length).max().unwrap_or(0);
@@ -51,7 +57,7 @@ pub fn read_formatted_csv(path: &Path, data: &[BTreeMap<String, String>]) -> Pla
 /// Parse track data from dictionary.
 ///
 /// Rows without an artist or a title, such as the total play time row at the end, are skipped.
-/// A start time with only the time of day gets the playlist date, and is left out when the date is unknown.
+/// A time with only the time of day gets the playlist date, or the placeholder date when the date is unknown.
 #[must_use]
 pub fn parse_formatted_tracks_from_data(
     data: &[BTreeMap<String, String>],
@@ -76,11 +82,12 @@ pub fn parse_formatted_tracks_from_data(
     tracks
 }
 
-/// Parse a full timestamp, or a time of day combined with the playlist date when it is known.
+/// Parse a full timestamp, or a time of day combined with the playlist date or the placeholder date.
 fn parse_datetime(value: &str, playlist_date: Option<DateTime>) -> Option<DateTime> {
     let value = value.trim();
     DateTime::strptime(DATETIME_FORMAT, value).ok().or_else(|| {
         let time = Time::strptime(TIME_FORMAT, value).ok()?;
-        playlist_date.map(|date| date.date().to_datetime(time))
+        let date = playlist_date.map_or(utils::PLACEHOLDER_DATE, jiff::civil::DateTime::date);
+        Some(date.to_datetime(time))
     })
 }

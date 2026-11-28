@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use jiff::SignedDuration;
-use jiff::civil::{Time, date};
+use jiff::civil::{Time, date, time};
 
 use playlist_formatter::playlist::{Playlist, SaveOptions};
 use playlist_formatter::types::{FileFormat, OutputFormat, PlaylistType};
@@ -303,6 +303,58 @@ fn serato_csv_uses_the_file_name_without_a_playlist_name() -> anyhow::Result<()>
     assert_eq!(playlist.name, "party 8.3.2024");
     assert_eq!(playlist.date.map(jiff::civil::DateTime::date), Some(date));
     assert_eq!(playlist.tracks[0].start_time, Some(date.at(16, 4, 53, 0)));
+    Ok(())
+}
+
+#[test]
+fn serato_csv_without_a_date_writes_only_the_track_times_of_day() -> anyhow::Result<()> {
+    let csv = "\"name\",\"artist\",\"start time\",\"end time\"
+\"Late\",\"\",\"\",\"\"
+\"Before\",\"Artist\",\"23.55.00 EET\",\"23.58.00 EET\"
+\"Across\",\"Artist\",\"23.58.00 EET\",\"00.02.00 EET\"
+";
+    let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("late.csv"))?;
+    assert_eq!(playlist.date, None);
+
+    let before = &playlist.tracks[0];
+    assert_eq!(
+        before.start_time.map(jiff::civil::DateTime::time),
+        Some(time(23, 55, 0, 0))
+    );
+    assert_eq!(
+        before.end_time.map(jiff::civil::DateTime::time),
+        Some(time(23, 58, 0, 0))
+    );
+    assert_eq!(before.play_time, Some(SignedDuration::from_mins(3)));
+
+    let across = &playlist.tracks[1];
+    assert_eq!(
+        across.start_time.map(jiff::civil::DateTime::time),
+        Some(time(23, 58, 0, 0))
+    );
+    assert_eq!(across.end_time.map(jiff::civil::DateTime::time), Some(time(0, 2, 0, 0)));
+    assert_eq!(across.play_time, Some(SignedDuration::from_mins(4)));
+
+    let directory = tempfile::tempdir()?;
+    let output = directory.path().join("late formatted.csv");
+    playlist.save_to_file(&SaveOptions {
+        path: Some(output.display().to_string()),
+        format: OutputFormat::Csv,
+        ..SaveOptions::default()
+    })?;
+    let written = std::fs::read_to_string(&output)?;
+    assert!(written.contains("Artist,-,Before,3:00,23:55:00,23:58:00"), "{written}");
+    assert!(written.contains("Artist,-,Across,4:00,23:58:00,00:02:00"), "{written}");
+
+    let formatted = Playlist::new(&output)?;
+    assert_eq!(formatted.date, None);
+    for (read, original) in formatted.tracks.iter().zip(&playlist.tracks) {
+        assert_eq!(
+            read.start_time.map(jiff::civil::DateTime::time),
+            original.start_time.map(jiff::civil::DateTime::time)
+        );
+        assert_eq!(read.play_time, original.play_time, "{read}");
+    }
     Ok(())
 }
 

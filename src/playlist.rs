@@ -15,7 +15,7 @@ use csv::{Reader, ReaderBuilder};
 use encoding_rs_io::DecodeReaderBytes;
 use jiff::SignedDuration;
 use jiff::civil::DateTime;
-use rust_xlsxwriter::{Format, FormatAlign, FormatBorder, RowNum, Workbook};
+use rust_xlsxwriter::{ColNum, Format, FormatAlign, FormatBorder, RowNum, Workbook, Worksheet};
 
 use super::track::Track;
 use super::types::{FileFormat, OutputFormat, PlaylistType};
@@ -393,16 +393,17 @@ impl Playlist {
 
     /// Write tracks to CSV file
     fn write_csv_file(&self, filepath: &Path) -> Result<()> {
+        let time_format = self.track_time_format();
         let mut writer = csv::Writer::from_path(filepath)?;
         writer.write_record(["Artist", "", "Title", "Playtime", "Start time", "End time"])?;
         for track in &self.tracks {
             let duration = track.play_time.map_or_else(String::new, utils::formatted_duration);
             let start_time = track
                 .start_time
-                .map_or_else(String::new, |t| t.strftime(formatted::DATETIME_FORMAT).to_string());
+                .map_or_else(String::new, |t| t.strftime(time_format).to_string());
             let end_time = track
                 .end_time
-                .map_or_else(String::new, |t| t.strftime(formatted::DATETIME_FORMAT).to_string());
+                .map_or_else(String::new, |t| t.strftime(time_format).to_string());
             writer.write_record([
                 track.artist.clone(),
                 "-".to_string(),
@@ -450,7 +451,11 @@ impl Playlist {
         // Excel shows the numbers as durations and timestamps with these formats,
         // so the values can be summed and sorted in the spreadsheet
         let duration_format = Format::new().set_align(FormatAlign::Right).set_num_format("[h]:mm:ss");
-        let datetime_format = Format::new().set_num_format("yyyy.mm.dd hh:mm:ss");
+        let datetime_format = Format::new().set_num_format(if self.date.is_some() {
+            "yyyy.mm.dd hh:mm:ss"
+        } else {
+            "hh:mm:ss"
+        });
 
         // Write tracks
         for (i, track) in self.tracks.iter().enumerate() {
@@ -462,10 +467,10 @@ impl Playlist {
                 sheet.write_number_with_format(row, 3, utils::excel_duration(play_time), &duration_format)?;
             }
             if let Some(start_time) = track.start_time {
-                sheet.write_datetime_with_format(row, 4, start_time, &datetime_format)?;
+                self.write_track_time(sheet, row, 4, start_time, &datetime_format)?;
             }
             if let Some(end_time) = track.end_time {
-                sheet.write_datetime_with_format(row, 5, end_time, &datetime_format)?;
+                self.write_track_time(sheet, row, 5, end_time, &datetime_format)?;
             }
         }
 
@@ -479,6 +484,37 @@ impl Playlist {
 
         workbook.save(filepath)?;
         Ok(())
+    }
+
+    /// Write a track start or end time to an Excel cell.
+    ///
+    /// The time has only the time of day when the playlist has no date,
+    /// since the track times are then on the placeholder date.
+    fn write_track_time(
+        &self,
+        sheet: &mut Worksheet,
+        row: RowNum,
+        column: ColNum,
+        time: DateTime,
+        format: &Format,
+    ) -> Result<()> {
+        if self.date.is_some() {
+            sheet.write_datetime_with_format(row, column, time, format)?;
+        } else {
+            sheet.write_datetime_with_format(row, column, time.time(), format)?;
+        }
+        Ok(())
+    }
+
+    /// Get the format of the track start and end times in a formatted CSV.
+    ///
+    /// A playlist without a date has only the time of day, since the track times are then on the placeholder date.
+    const fn track_time_format(&self) -> &'static str {
+        if self.date.is_some() {
+            formatted::DATETIME_FORMAT
+        } else {
+            formatted::TIME_FORMAT
+        }
     }
 
     /// Write tracks to a TXT file

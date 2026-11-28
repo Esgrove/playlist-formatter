@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::Context;
 use jiff::SignedDuration;
-use jiff::civil::{Date, DateTime, Time};
+use jiff::civil::{DateTime, Time};
 
 use super::playlist::Playlist;
 use super::track::Track;
@@ -20,9 +20,6 @@ const MIN_COLUMN_SEPARATOR_SPACES: usize = 2;
 /// Tracks on two decks can start slightly out of order,
 /// but a jump of over half a day back only happens when a set continues past midnight.
 const MIDNIGHT_ROLLOVER_THRESHOLD: SignedDuration = SignedDuration::from_hours(12);
-
-/// Date for the track times of a playlist that has no date.
-const DEFAULT_PLAYLIST_DATE: Date = jiff::civil::date(1970, 1, 1);
 
 /// Read a Serato CSV playlist file.
 ///
@@ -114,7 +111,7 @@ pub fn parse_serato_playlist_info(data: &BTreeMap<String, String>) -> (String, O
 /// Parse Serato track data from dictionary
 #[must_use]
 pub fn parse_serato_tracks_from_data(data: &[BTreeMap<String, String>], playlist_date: Option<DateTime>) -> Vec<Track> {
-    let mut current_date = playlist_date.map_or(DEFAULT_PLAYLIST_DATE, jiff::civil::DateTime::date);
+    let mut current_date = playlist_date.map_or(utils::PLACEHOLDER_DATE, jiff::civil::DateTime::date);
     let mut previous_start = playlist_date;
     let mut initial_tracks: Vec<Track> = Vec::new();
     for row in data.iter().skip(1) {
