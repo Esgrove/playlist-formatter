@@ -18,6 +18,8 @@ source "$DIR/common.sh"
 while [ $# -gt 0 ]; do
     case "$1" in
         -h | --help)
+            # The optional argument is an error message, which help does not have.
+            # shellcheck disable=SC2119
             print_usage_and_exit
             ;;
         -v | --verbose)

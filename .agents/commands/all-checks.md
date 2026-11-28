@@ -53,6 +53,8 @@ The current scripts are authoritative if this checklist becomes stale.
 Run from the repository root, scoped to the selected area:
 
 - **Rust formatting**: `cargo fmt --check` (or `cargo fmt` when fixing).
+- **Shell scripts**: `prek run shellcheck --all-files`, and `prek run shfmt --all-files` when fixing
+  (`shfmt -d` on the `*.sh` files in `check-only` mode).
 - **Python formatting**: `uv run --locked ruff format --check` (or `uv run --locked ruff format` when fixing).
 - Keep semantic line breaks in touched Markdown, and check `.agents/commands/` and `.agents/rules/` as well.
 - Do not use autofixing pre-commit hooks in `check-only` mode.

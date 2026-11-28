@@ -37,7 +37,8 @@ cargo test
 ```
 
 Run the pre-commit hooks with `prek` for changed files.
-They run ruff for Python, `cargo fmt`, `cargo clippy`, and the generic file checks:
+They run ruff and ty for Python through uv, shfmt and ShellCheck for the shell scripts,
+`cargo fmt`, `cargo clippy`, and the generic file checks:
 
 ```shell
 prek run --files <paths>

@@ -22,9 +22,12 @@ from PyQt6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMenu,
+    QMenuBar,
     QMessageBox,
     QPushButton,
     QSizePolicy,
+    QStatusBar,
     QStyle,
     QTreeWidget,
     QTreeWidgetItem,
@@ -44,26 +47,26 @@ class PlaylistGui(QMainWindow):
         self.platform = Platform.get()
         self.defaultPath = self.platform.dropbox_path()
 
-        self.about_act = None
-        self.basso_button = None
-        self.exit_act = None
-        self.export_button = None
-        self.file_menu = None
-        self.font_act = None
-        self.help_menu = None
-        self.list = None
-        self.main_grid = None
-        self.main_widget = None
-        self.menubar = None
-        self.open_button = None
-        self.playlist_date_edit = None
-        self.playlist_date_label = None
-        self.playlist_file_edit = None
-        self.playlist_file_label = None
-        self.playlist_name_edit = None
-        self.playlist_name_label = None
-        self.statusbar = None
-        self.view_menu = None
+        self.about_act: QAction
+        self.basso_button: QPushButton
+        self.exit_act: QAction
+        self.export_button: QPushButton
+        self.file_menu: QMenu | None
+        self.font_act: QAction
+        self.help_menu: QMenu | None
+        self.list: QTreeWidget
+        self.main_grid: QGridLayout
+        self.main_widget: QWidget
+        self.menubar: QMenuBar | None
+        self.open_button: QPushButton
+        self.playlist_date_edit: QLineEdit
+        self.playlist_date_label: QLabel
+        self.playlist_file_edit: QLineEdit
+        self.playlist_file_label: QLabel
+        self.playlist_name_edit: QLineEdit
+        self.playlist_name_label: QLabel
+        self.statusbar: QStatusBar | None
+        self.view_menu: QMenu | None
 
         self.init_ui()
 
@@ -219,7 +222,7 @@ class PlaylistGui(QMainWindow):
             self.statusbar.showMessage(f"Saved playlist as: {filename}", 5000)
 
     def fill_basso(self, event):
-        self.formatter.fill_basso("Ruff Cut", self.playlist_date_edit.text())
+        print_color("Basso upload not implemented yet!", Color.red)
 
     def open_playlist(self, event):
         filename, _ = QFileDialog.getOpenFileName(

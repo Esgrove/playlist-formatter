@@ -11,12 +11,7 @@ import sys
 from datetime import datetime, timedelta
 from enum import Enum, auto
 from pathlib import Path
-
-try:
-    # Python 3.11+
-    from typing import Self
-except ImportError:
-    from typing_extensions import Self  # noqa: UP035
+from typing import Any, Self
 
 import chardet
 import colorama
@@ -51,9 +46,9 @@ class Track:
         self,
         artist: str,
         title: str,
-        relative_time: datetime = None,
-        start_time: datetime = None,
-        play_time: datetime = None,
+        relative_time: datetime | None = None,
+        start_time: datetime | None = None,
+        play_time: datetime | None = None,
     ):
         # join is used here to remove extra whitespace
         self.artist = " ".join(artist.strip().split())
@@ -66,12 +61,12 @@ class Track:
 class PlaylistFormatter:
     """Reads a playlist file and creates a nicely formatted version."""
 
-    def __init__(self, filepath: str = None):
+    def __init__(self, filepath: str | None = None):
         self.filename: str = ""
         self.filepath: str = ""
         self.filetype: str = ""
-        self.playlist: list[Track] = []
-        self.playlist_date: datetime | None = None
+        self.playlist: list[dict[str, Any]] = []
+        self.playlist_date: datetime | str | None = None
         self.playlist_file = None
         self.playlist_name: str = ""
         self.playlist_type: PlaylistType | None = None
@@ -285,7 +280,7 @@ class PlaylistFormatter:
         total_tracks = len(self.playlist)
         print(
             f"Printing playlist: {self.playlist_name if self.playlist_name else self.filename} "
-            f"({get_color(self.playlist_type.name, Color.cyan)})\n"
+            f"({get_color(self.playlist_type.name if self.playlist_type else 'unknown', Color.cyan)})\n"
             f"Total tracks: {total_tracks}"
         )
 
@@ -331,13 +326,13 @@ class PlaylistFormatter:
                     "{:<{width_artist}s} - {:<{width_title}s}   {}   {}   {}".format(
                         row["artist"],
                         row["song"],
-                        Color.yellow + str(row["time"]).split(", ")[-1],
-                        Color.green + str(row["playtime"]).split(", ")[-1],
-                        Color.blue + row["starttime"].strftime("%H:%M:%S"),
+                        f"{Color.yellow}{str(row['time']).split(', ')[-1]}",
+                        f"{Color.green}{str(row['playtime']).split(', ')[-1]}",
+                        f"{Color.blue}{row['starttime'].strftime('%H:%M:%S')}",
                         width_artist=width_artist,
                         width_title=width_title,
                     )
-                    + colorama.Style.RESET_ALL
+                    + f"{colorama.Style.RESET_ALL}"
                 )
 
         print_color("".join(["-"] * len(heading)))

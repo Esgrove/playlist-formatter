@@ -8,39 +8,82 @@ repos:
       - id: check-ast
       - id: check-case-conflict
       - id: check-docstring-first
+      - id: check-executables-have-shebangs
       - id: check-json
       - id: check-merge-conflict
+      - id: check-shebang-scripts-are-executable
+      - id: check-symlinks
       - id: check-toml
       - id: check-yaml
       - id: debug-statements
+      - id: destroyed-symlinks
       - id: end-of-file-fixer
+        # Keep the playlist fixtures byte-for-byte as the DJ software exports them.
+        exclude: ^tests/files/
       - id: mixed-line-ending
+        # Keep the playlist fixtures byte-for-byte as the DJ software exports them.
+        exclude: ^tests/files/
       - id: trailing-whitespace
-
-  - repo: https://github.com/charliermarsh/ruff-pre-commit
-    rev: "v0.15.1"
-    hooks:
-      - id: ruff
-        name: python ruff
-        args: [--fix, --exit-non-zero-on-fix]
-      - id: ruff-format
-        name: python ruff format
-        args: [--check]
+        # Keep the playlist fixtures byte-for-byte as the DJ software exports them.
+        exclude: ^tests/files/
 
   - repo: local
     hooks:
-      - id: rust-fmt
-        name: rust fmt format
-        description: Run cargo fmt on files included in the commit.
-        entry: cargo fmt
-        pass_filenames: false
-        types: [file, rust]
+      - id: shfmt
+        name: shfmt
+        entry: shfmt -w
         language: system
+        types: [shell]
+        priority: 1
+
+      - id: shellcheck
+        name: ShellCheck
+        entry: shellcheck -x
+        language: system
+        types: [shell]
+        priority: 2
+
+      - id: ruff-format
+        name: Python format
+        description: Run ruff format on Python files included in the commit, with the pyproject.toml settings.
+        entry: uv run --frozen ruff format --force-exclude
+        types: [python]
+        language: system
+        priority: 1
+
+      # After ruff format, because both rewrite the same Python files.
+      - id: ruff-check
+        name: Python lint
+        description: Run ruff check with fixes on Python files included in the commit.
+        entry: uv run --frozen ruff check --fix --force-exclude
+        types: [python]
+        language: system
+        priority: 2
+
+      # After ruff check, so ty inspects the formatted and lint-fixed files.
+      - id: ty-check
+        name: Python typecheck
+        description: Run ty across the Python app with the pyproject.toml settings.
+        entry: uv run --frozen ty check --force-exclude
+        pass_filenames: false
+        files: '\.py$|^pyproject\.toml$|^uv\.lock$'
+        language: system
+        priority: 3
+
+      - id: rust-fmt
+        name: cargo fmt
+        description: Run cargo fmt on the crate.
+        entry: cargo fmt --all
+        pass_filenames: false
+        files: '\.rs$|(^|/)Cargo\.toml$|^\.?rustfmt\.toml$'
+        language: system
+        priority: 1
 
       - id: rust-clippy
-        name: rust clippy lint
-        description: Run cargo clippy on files included in the commit.
-        entry: cargo clippy
+        name: cargo clippy
+        description: Run cargo clippy on all targets and fail on warnings.
+        entry: cargo clippy --all-targets -- -Dwarnings
         pass_filenames: false
-        types: [file, rust]
+        files: '\.rs$|(^|/)Cargo\.(toml|lock)$|^\.cargo/config\.toml$|^\.?clippy\.toml$'
         language: system
+        priority: 3

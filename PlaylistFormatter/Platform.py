@@ -9,12 +9,6 @@ import platform
 
 from enum import Enum
 
-try:
-    # Python 3.11+
-    from typing import Self
-except ImportError:
-    from typing_extensions import Self  # noqa: UP035
-
 
 class Platform(Enum):
     """OS platform."""
@@ -41,7 +35,7 @@ class Platform(Enum):
         return "D:/Dropbox"
 
     @staticmethod
-    def get() -> Self:
+    def get() -> "Platform":
         """Initialize Platform enum for current OS."""
         match platform.system().lower():
             case "darwin":
