@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use chrono::{NaiveDateTime, NaiveTime};
+use jiff::civil::{DateTime, Time};
 
 use super::playlist::Playlist;
 use super::track::Track;
@@ -55,7 +55,7 @@ pub fn read_formatted_csv(path: &Path, data: &[BTreeMap<String, String>]) -> Pla
 #[must_use]
 pub fn parse_formatted_tracks_from_data(
     data: &[BTreeMap<String, String>],
-    playlist_date: Option<NaiveDateTime>,
+    playlist_date: Option<DateTime>,
 ) -> Vec<Track> {
     let mut tracks: Vec<Track> = Vec::new();
     for row in data {
@@ -77,10 +77,10 @@ pub fn parse_formatted_tracks_from_data(
 }
 
 /// Parse a full timestamp, or a time of day combined with the playlist date when it is known.
-fn parse_datetime(value: &str, playlist_date: Option<NaiveDateTime>) -> Option<NaiveDateTime> {
+fn parse_datetime(value: &str, playlist_date: Option<DateTime>) -> Option<DateTime> {
     let value = value.trim();
-    NaiveDateTime::parse_from_str(value, DATETIME_FORMAT).ok().or_else(|| {
-        let time = NaiveTime::parse_from_str(value, TIME_FORMAT).ok()?;
-        playlist_date.map(|date| NaiveDateTime::new(date.date(), time))
+    DateTime::strptime(DATETIME_FORMAT, value).ok().or_else(|| {
+        let time = Time::strptime(TIME_FORMAT, value).ok()?;
+        playlist_date.map(|date| date.date().to_datetime(time))
     })
 }

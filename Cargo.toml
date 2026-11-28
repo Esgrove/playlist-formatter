@@ -1,6 +1,6 @@
 [package]
 name = "playlist_formatter"
-version = "2.2.3"
+version = "3.0.0"
 authors = ["Akseli Lukkarila <esgrove@outlook.com>"]
 description = "DJ playlist formatting utility"
 edition = "2024"
@@ -13,7 +13,6 @@ rust-version = "1.100"
 
 [dependencies]
 anyhow = "1.0.105"
-chrono = "0.4.45"
 clap = { version = "4.6.10", features = ["derive"] }
 clap_complete = "4.6.12"
 colored = "3.1.1"
@@ -22,9 +21,10 @@ dunce = "1.0.5"
 encoding_rs_io = "0.1.8"
 env_logger = "0.11.12"
 home = "0.5.12"
+jiff = "1.0.3"
 log = "0.4.35"
 regex = "1.13.2"
-rust_xlsxwriter = { version = "0.104.0", features = ["chrono"] }
+rust_xlsxwriter = { version = "0.104.0", features = ["jiff"] }
 serde = { version = "1.0.229", features = ["derive"] }
 strum = { version = "0.28.0", features = ["derive"] }
 strum_macros = "0.28.0"

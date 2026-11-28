@@ -10,10 +10,11 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use anyhow::{Context, Result, anyhow};
-use chrono::{NaiveDateTime, TimeDelta};
 use colored::Colorize;
 use csv::{Reader, ReaderBuilder};
 use encoding_rs_io::DecodeReaderBytes;
+use jiff::SignedDuration;
+use jiff::civil::DateTime;
 use rust_xlsxwriter::{Format, FormatAlign, FormatBorder, RowNum, Workbook};
 
 use super::track::Track;
@@ -24,7 +25,7 @@ use super::{formatted, rekordbox, serato, utils};
 #[derive(Debug)]
 pub struct Playlist {
     /// Date and start time of the playlist, from the playlist data or a date in its name.
-    pub date: Option<NaiveDateTime>,
+    pub date: Option<DateTime>,
     /// File format the playlist was read from.
     pub file_format: FileFormat,
     /// Path of the playlist file.
@@ -34,7 +35,7 @@ pub struct Playlist {
     /// DJ software the playlist comes from.
     pub playlist_type: PlaylistType,
     /// Sum of the track play times, when any track has one.
-    pub total_duration: Option<TimeDelta>,
+    pub total_duration: Option<SignedDuration>,
     /// Played tracks in order, with consecutive duplicates merged.
     pub tracks: Vec<Track>,
     /// Longest artist name in characters, for aligning the printed columns.
@@ -214,7 +215,7 @@ impl Playlist {
             self.playlist_type.to_string().cyan(),
             self.date.map_or_else(
                 || "None".to_string().yellow(),
-                |date| date.format("%Y.%m.%d %H:%M").to_string().magenta()
+                |date| date.strftime("%Y.%m.%d %H:%M").to_string().magenta()
             )
         );
         print!("Tracks: {}", self.tracks.len());
@@ -223,9 +224,9 @@ impl Playlist {
             // Calculate average only if we have tracks
             if let Ok(track_count) = i64::try_from(self.tracks.len())
                 && track_count > 0
-                && let Some(average_seconds) = TimeDelta::try_seconds(duration.num_seconds() / track_count)
             {
-                print!(" (avg. {} per track)", utils::formatted_duration(average_seconds));
+                let average = SignedDuration::from_secs(duration.as_secs() / track_count);
+                print!(" (avg. {} per track)", utils::formatted_duration(average));
             }
         }
         println!("\n");
@@ -398,10 +399,10 @@ impl Playlist {
             let duration = track.play_time.map_or_else(String::new, utils::formatted_duration);
             let start_time = track
                 .start_time
-                .map_or_else(String::new, |t| t.format(formatted::DATETIME_FORMAT).to_string());
+                .map_or_else(String::new, |t| t.strftime(formatted::DATETIME_FORMAT).to_string());
             let end_time = track
                 .end_time
-                .map_or_else(String::new, |t| t.format(formatted::DATETIME_FORMAT).to_string());
+                .map_or_else(String::new, |t| t.strftime(formatted::DATETIME_FORMAT).to_string());
             writer.write_record([
                 track.artist.clone(),
                 "-".to_string(),
@@ -411,7 +412,7 @@ impl Playlist {
                 end_time,
             ])?;
         }
-        // Add total TimeDelta
+        // Add total duration
         if let Some(t) = self.total_duration {
             writer.write_record([
                 String::new(),
@@ -468,7 +469,7 @@ impl Playlist {
             }
         }
 
-        // Add total TimeDelta at the end
+        // Add total duration at the end
         if let Some(total) = self.total_duration {
             let total_row = RowNum::try_from(self.tracks.len() + 1)?;
             sheet.write_number_with_format(total_row, 3, utils::excel_duration(total), &duration_format)?;

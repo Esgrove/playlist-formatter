@@ -9,7 +9,8 @@ use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-use chrono::{NaiveDate, NaiveDateTime, NaiveTime, TimeDelta};
+use jiff::SignedDuration;
+use jiff::civil::{Time, date};
 
 use playlist_formatter::playlist::{Playlist, SaveOptions};
 use playlist_formatter::types::{FileFormat, OutputFormat, PlaylistType};
@@ -36,13 +37,7 @@ fn test_serato_csv() -> anyhow::Result<()> {
     assert_eq!(playlist.name, "Serato 30.3.2023".to_string());
     assert_eq!(playlist.playlist_type, PlaylistType::Serato);
     assert_eq!(playlist.tracks.len(), 4);
-    assert_eq!(
-        playlist.date,
-        Some(NaiveDateTime::new(
-            NaiveDate::from_ymd_opt(2023, 3, 30).unwrap(),
-            NaiveTime::from_hms_opt(16, 4, 53).unwrap()
-        ))
-    );
+    assert_eq!(playlist.date, Some(date(2023, 3, 30).at(16, 4, 53, 0)));
     Ok(())
 }
 
@@ -59,13 +54,7 @@ fn test_serato_txt() -> anyhow::Result<()> {
     assert_eq!(playlist.name, "Serato 30.3.2023".to_string());
     assert_eq!(playlist.playlist_type, PlaylistType::Serato);
     assert_eq!(playlist.tracks.len(), 4);
-    assert_eq!(
-        playlist.date,
-        Some(NaiveDateTime::new(
-            NaiveDate::from_ymd_opt(2023, 3, 30).unwrap(),
-            NaiveTime::from_hms_opt(16, 4, 53).unwrap()
-        ))
-    );
+    assert_eq!(playlist.date, Some(date(2023, 3, 30).at(16, 4, 53, 0)));
     Ok(())
 }
 
@@ -99,13 +88,7 @@ fn test_rekordbox_txt_with_date() -> anyhow::Result<()> {
     assert_eq!(playlist.name, "rekordbox-2020.12.20".to_string());
     assert_eq!(playlist.playlist_type, PlaylistType::Rekordbox);
     assert_eq!(playlist.tracks.len(), 28);
-    assert_eq!(
-        playlist.date,
-        Some(NaiveDateTime::new(
-            NaiveDate::from_ymd_opt(2020, 12, 20).unwrap(),
-            NaiveTime::from_hms_opt(0, 0, 0).unwrap()
-        ))
-    );
+    assert_eq!(playlist.date, Some(date(2020, 12, 20).at(0, 0, 0, 0)));
     Ok(())
 }
 
@@ -234,10 +217,10 @@ fn serato_txt_with_non_ascii_values() -> anyhow::Result<()> {
     assert_eq!(playlist.tracks.len(), 2);
     assert_eq!(playlist.tracks[0].title, "Doctor Love (Clivillés Edit)");
     assert_eq!(playlist.tracks[0].artist, "Beyoncé & Ñandú");
-    assert_eq!(playlist.tracks[0].play_time, TimeDelta::try_seconds(29));
+    assert_eq!(playlist.tracks[0].play_time, Some(SignedDuration::from_secs(29)));
     assert_eq!(playlist.tracks[1].title, "Ääni");
     assert_eq!(playlist.tracks[1].artist, "Ölö");
-    assert_eq!(playlist.tracks[1].play_time, TimeDelta::try_seconds(47));
+    assert_eq!(playlist.tracks[1].play_time, Some(SignedDuration::from_secs(47)));
     Ok(())
 }
 
@@ -300,12 +283,12 @@ fn serato_txt_track_times_use_the_date_from_the_file_name() -> anyhow::Result<()
         ["Song", "Artist", "16.04.53 EEST", "16.05.22 EEST", "00:00:29", "", ""],
     ]);
     let playlist = Playlist::from_txt_str(&text, Path::new("party 8.3.2024.txt"))?;
-    let date = NaiveDate::from_ymd_opt(2024, 3, 8).unwrap();
+    let date = date(2024, 3, 8);
     assert_eq!(playlist.name, "party 8.3.2024");
-    assert_eq!(playlist.date.map(|datetime| datetime.date()), Some(date));
+    assert_eq!(playlist.date.map(jiff::civil::DateTime::date), Some(date));
     let track = &playlist.tracks[0];
-    assert_eq!(track.start_time, Some(date.and_hms_opt(16, 4, 53).unwrap()));
-    assert_eq!(track.end_time, Some(date.and_hms_opt(16, 5, 22).unwrap()));
+    assert_eq!(track.start_time, Some(date.at(16, 4, 53, 0)));
+    assert_eq!(track.end_time, Some(date.at(16, 5, 22, 0)));
     Ok(())
 }
 
@@ -316,13 +299,10 @@ fn serato_csv_uses_the_file_name_without_a_playlist_name() -> anyhow::Result<()>
 \"Song\",\"Artist\",\"16.04.53 EEST\",\"16.05.22 EEST\",\"00:00:29\"
 ";
     let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("party 8.3.2024.csv"))?;
-    let date = NaiveDate::from_ymd_opt(2024, 3, 8).unwrap();
+    let date = date(2024, 3, 8);
     assert_eq!(playlist.name, "party 8.3.2024");
-    assert_eq!(playlist.date.map(|datetime| datetime.date()), Some(date));
-    assert_eq!(
-        playlist.tracks[0].start_time,
-        Some(date.and_hms_opt(16, 4, 53).unwrap())
-    );
+    assert_eq!(playlist.date.map(jiff::civil::DateTime::date), Some(date));
+    assert_eq!(playlist.tracks[0].start_time, Some(date.at(16, 4, 53, 0)));
     Ok(())
 }
 
@@ -335,24 +315,24 @@ fn serato_csv_crossing_midnight() -> anyhow::Result<()> {
 \"After\",\"Artist\",\"00.02.00 EET\",\"00.05.30 EET\"
 ";
     let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("late.csv"))?;
-    let day = NaiveDate::from_ymd_opt(2018, 12, 13).unwrap();
-    let next_day = NaiveDate::from_ymd_opt(2018, 12, 14).unwrap();
+    let day = date(2018, 12, 13);
+    let next_day = date(2018, 12, 14);
 
     let before = &playlist.tracks[0];
-    assert_eq!(before.start_time, Some(day.and_hms_opt(23, 55, 0).unwrap()));
-    assert_eq!(before.play_time, TimeDelta::try_minutes(3));
+    assert_eq!(before.start_time, Some(day.at(23, 55, 0, 0)));
+    assert_eq!(before.play_time, Some(SignedDuration::from_mins(3)));
 
     let across = &playlist.tracks[1];
-    assert_eq!(across.start_time, Some(day.and_hms_opt(23, 58, 0).unwrap()));
-    assert_eq!(across.end_time, Some(next_day.and_hms_opt(0, 2, 0).unwrap()));
-    assert_eq!(across.play_time, TimeDelta::try_minutes(4));
+    assert_eq!(across.start_time, Some(day.at(23, 58, 0, 0)));
+    assert_eq!(across.end_time, Some(next_day.at(0, 2, 0, 0)));
+    assert_eq!(across.play_time, Some(SignedDuration::from_mins(4)));
 
     let after = &playlist.tracks[2];
-    assert_eq!(after.start_time, Some(next_day.and_hms_opt(0, 2, 0).unwrap()));
-    assert_eq!(after.end_time, Some(next_day.and_hms_opt(0, 5, 30).unwrap()));
-    assert_eq!(after.play_time, TimeDelta::try_seconds(210));
+    assert_eq!(after.start_time, Some(next_day.at(0, 2, 0, 0)));
+    assert_eq!(after.end_time, Some(next_day.at(0, 5, 30, 0)));
+    assert_eq!(after.play_time, Some(SignedDuration::from_secs(210)));
 
-    assert_eq!(playlist.total_duration, TimeDelta::try_seconds(630));
+    assert_eq!(playlist.total_duration, Some(SignedDuration::from_secs(630)));
     Ok(())
 }
 
@@ -365,8 +345,8 @@ fn serato_csv_overlapping_decks_stay_on_the_same_day() -> anyhow::Result<()> {
 \"Second\",\"Artist\",\"20.00.10 EET\",\"20.08.00 EET\"
 ";
     let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("decks.csv"))?;
-    let day = NaiveDate::from_ymd_opt(2018, 12, 13).unwrap();
-    assert_eq!(playlist.tracks[1].start_time, Some(day.and_hms_opt(20, 0, 10).unwrap()));
+    let day = date(2018, 12, 13);
+    assert_eq!(playlist.tracks[1].start_time, Some(day.at(20, 0, 10, 0)));
     Ok(())
 }
 
@@ -377,7 +357,7 @@ fn serato_csv_empty_playtime_uses_the_track_times() -> anyhow::Result<()> {
 \"Song\",\"Artist\",\"16.04.53 EEST\",\"16.05.22 EEST\",\"\"
 ";
     let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("serato.csv"))?;
-    assert_eq!(playlist.tracks[0].play_time, TimeDelta::try_seconds(29));
+    assert_eq!(playlist.tracks[0].play_time, Some(SignedDuration::from_secs(29)));
     Ok(())
 }
 
@@ -445,9 +425,10 @@ fn pretty_playlist_without_playtimes_has_no_trailing_whitespace() -> anyhow::Res
 }
 
 /// Parse a play time such as "0:07:06" from the legacy formatted CSV.
-fn parse_legacy_playtime(value: &str) -> TimeDelta {
-    let time = NaiveTime::parse_from_str(value, "%H:%M:%S").unwrap();
-    time - NaiveTime::MIN
+fn parse_legacy_playtime(value: &str) -> SignedDuration {
+    Time::strptime("%H:%M:%S", value)
+        .unwrap()
+        .duration_since(Time::midnight())
 }
 
 #[test]
@@ -458,7 +439,7 @@ fn serato_csv_with_only_start_times_uses_the_next_start_time() -> anyhow::Result
 
     // The legacy formatted CSV of the same set has the play time in its fifth column
     let mut reader = csv::Reader::from_path(TEST_FILES_DIR.join("formatted.csv"))?;
-    let expected: Vec<TimeDelta> = reader
+    let expected: Vec<SignedDuration> = reader
         .records()
         .map(|record| parse_legacy_playtime(&record.unwrap()[4]))
         .collect();
@@ -477,12 +458,12 @@ fn serato_csv_with_only_start_times_uses_the_next_start_time() -> anyhow::Result
 fn formatted_csv_play_times() -> anyhow::Result<()> {
     let playlist = Playlist::new(&TEST_FILES_DIR.join("formatted.csv"))?;
     let mut reader = csv::Reader::from_path(TEST_FILES_DIR.join("formatted.csv"))?;
-    let expected: Vec<TimeDelta> = reader
+    let expected: Vec<SignedDuration> = reader
         .records()
         .map(|record| parse_legacy_playtime(&record.unwrap()[4]))
         .collect();
-    let play_times: Vec<Option<TimeDelta>> = playlist.tracks.iter().map(|track| track.play_time).collect();
-    let expected_play_times: Vec<Option<TimeDelta>> = expected.iter().copied().map(Some).collect();
+    let play_times: Vec<Option<SignedDuration>> = playlist.tracks.iter().map(|track| track.play_time).collect();
+    let expected_play_times: Vec<Option<SignedDuration>> = expected.iter().copied().map(Some).collect();
     assert_eq!(play_times, expected_play_times);
     assert_eq!(playlist.total_duration, Some(expected.iter().copied().sum()));
     Ok(())
@@ -502,10 +483,7 @@ fn formatted_csv_round_trip() -> anyhow::Result<()> {
     let formatted = Playlist::new(&output)?;
     assert_eq!(formatted.playlist_type, PlaylistType::Formatted);
     assert_eq!(formatted.name, "Serato 30.3.2023");
-    assert_eq!(
-        formatted.date.map(|datetime| datetime.date()),
-        NaiveDate::from_ymd_opt(2023, 3, 30)
-    );
+    assert_eq!(formatted.date.map(jiff::civil::DateTime::date), Some(date(2023, 3, 30)));
     assert_eq!(formatted.tracks.len(), original.tracks.len());
     for (read, written) in formatted.tracks.iter().zip(&original.tracks) {
         assert_eq!(read.artist, written.artist);
@@ -524,18 +502,12 @@ fn serato_csv_with_overlapping_tracks() -> anyhow::Result<()> {
     let playlist = Playlist::new(&path)?;
     assert_eq!(playlist.name, "SUBRHYTHM 8.3.2024");
     assert_eq!(playlist.playlist_type, PlaylistType::Serato);
-    assert_eq!(
-        playlist.date,
-        Some(NaiveDateTime::new(
-            NaiveDate::from_ymd_opt(2024, 3, 8).unwrap(),
-            NaiveTime::from_hms_opt(18, 38, 31).unwrap()
-        ))
-    );
+    assert_eq!(playlist.date, Some(date(2024, 3, 8).at(18, 38, 31, 0)));
 
     // The track rows have their own play times, except the last track that was still playing
     let mut reader = csv::Reader::from_path(&path)?;
     let track_rows: Vec<csv::StringRecord> = reader.records().skip(1).map(Result::unwrap).collect();
-    let play_times: Vec<TimeDelta> = track_rows
+    let play_times: Vec<SignedDuration> = track_rows
         .iter()
         .filter(|record| !record[4].is_empty())
         .map(|record| parse_legacy_playtime(&record[4]))

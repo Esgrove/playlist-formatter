@@ -8,8 +8,9 @@ use std::sync::LazyLock;
 
 use anyhow::Context;
 use anyhow::Result;
-use chrono::{NaiveDate, NaiveDateTime, TimeDelta};
 use home::home_dir;
+use jiff::SignedDuration;
+use jiff::civil::{Date, DateTime, Time};
 use regex::Regex;
 use strum::IntoEnumIterator;
 
@@ -78,8 +79,8 @@ pub fn sanitize_file_name(name: &str) -> String {
 
 /// Get total playtime for a list of tracks
 #[must_use]
-pub fn get_total_playtime(tracks: &[Track]) -> Option<TimeDelta> {
-    let mut sum = TimeDelta::try_seconds(0)?;
+pub fn get_total_playtime(tracks: &[Track]) -> Option<SignedDuration> {
+    let mut sum = SignedDuration::ZERO;
     for track in tracks {
         if let Some(duration) = track.play_time {
             sum += duration;
@@ -90,10 +91,10 @@ pub fn get_total_playtime(tracks: &[Track]) -> Option<TimeDelta> {
 
 /// Format duration as a string either as H:MM:SS or MM:SS depending on the duration.
 #[must_use]
-pub fn formatted_duration(duration: TimeDelta) -> String {
-    let hours = duration.num_hours();
-    let minutes = duration.num_minutes();
-    let seconds = duration.num_seconds();
+pub fn formatted_duration(duration: SignedDuration) -> String {
+    let hours = duration.as_hours();
+    let minutes = duration.as_mins();
+    let seconds = duration.as_secs();
     if seconds > 0 {
         if minutes >= 60 {
             format!("{}:{:02}:{:02}", hours, minutes % 60, seconds % 60)
@@ -109,7 +110,7 @@ pub fn formatted_duration(duration: TimeDelta) -> String {
 ///
 /// Returns `None` for an empty or invalid value.
 #[must_use]
-pub fn parse_duration(value: &str) -> Option<TimeDelta> {
+pub fn parse_duration(value: &str) -> Option<SignedDuration> {
     let parts: Vec<i64> = value
         .trim()
         .split(':')
@@ -123,34 +124,34 @@ pub fn parse_duration(value: &str) -> Option<TimeDelta> {
     if seconds >= 60 {
         return None;
     }
-    let duration = TimeDelta::try_hours(hours)?
-        .checked_add(&TimeDelta::try_minutes(minutes)?)?
-        .checked_add(&TimeDelta::try_seconds(seconds)?)?;
+    let duration = SignedDuration::try_from_hours(hours)?
+        .checked_add(SignedDuration::try_from_mins(minutes)?)?
+        .checked_add(SignedDuration::from_secs(seconds))?;
     Some(duration)
 }
 
 /// Convert a duration to an Excel time value, which counts days, so one hour is 1/24.
 #[must_use]
-pub fn excel_duration(duration: TimeDelta) -> f64 {
-    duration.num_seconds() as f64 / SECONDS_PER_DAY
+pub fn excel_duration(duration: SignedDuration) -> f64 {
+    duration.as_secs() as f64 / SECONDS_PER_DAY
 }
 
 /// Find a date written as dd.mm.yyyy or yyyy.mm.dd in a playlist name, and return it at midnight.
 #[must_use]
-pub fn extract_datetime_from_name(input: &str) -> Option<NaiveDateTime> {
+pub fn extract_datetime_from_name(input: &str) -> Option<DateTime> {
     if let Some(caps) = RE_DD_MM_YYYY.captures(input) {
-        let day = caps.get(1)?.as_str().parse::<u32>().ok()?;
-        let month = caps.get(2)?.as_str().parse::<u32>().ok()?;
-        let year = caps.get(3)?.as_str().parse::<i32>().ok()?;
-        let date = NaiveDate::from_ymd_opt(year, month, day)?;
-        return date.and_hms_opt(0, 0, 0);
+        let day = caps.get(1)?.as_str().parse::<i8>().ok()?;
+        let month = caps.get(2)?.as_str().parse::<i8>().ok()?;
+        let year = caps.get(3)?.as_str().parse::<i16>().ok()?;
+        let date = Date::new(year, month, day).ok()?;
+        return Some(date.to_datetime(Time::midnight()));
     }
     if let Some(caps) = RE_YYYY_MM_DD.captures(input) {
-        let year = caps.get(1)?.as_str().parse::<i32>().ok()?;
-        let month = caps.get(2)?.as_str().parse::<u32>().ok()?;
-        let day = caps.get(3)?.as_str().parse::<u32>().ok()?;
-        let date = NaiveDate::from_ymd_opt(year, month, day)?;
-        return date.and_hms_opt(0, 0, 0);
+        let year = caps.get(1)?.as_str().parse::<i16>().ok()?;
+        let month = caps.get(2)?.as_str().parse::<i8>().ok()?;
+        let day = caps.get(3)?.as_str().parse::<i8>().ok()?;
+        let date = Date::new(year, month, day).ok()?;
+        return Some(date.to_datetime(Time::midnight()));
     }
     None
 }
@@ -175,7 +176,7 @@ pub fn get_max_playtime_length(tracks: &[Track]) -> usize {
     tracks
         .iter()
         .map(|t| {
-            formatted_duration(t.play_time.unwrap_or(TimeDelta::zero()))
+            formatted_duration(t.play_time.unwrap_or(SignedDuration::ZERO))
                 .chars()
                 .count()
         })
@@ -239,19 +240,19 @@ mod tests {
 
     #[test]
     fn test_formatted_duration() {
-        let duration = TimeDelta::try_seconds(59).unwrap();
+        let duration = SignedDuration::from_secs(59);
         assert_eq!(formatted_duration(duration), "0:59");
 
-        let duration = TimeDelta::try_seconds(77).unwrap();
+        let duration = SignedDuration::from_secs(77);
         assert_eq!(formatted_duration(duration), "1:17");
 
-        let duration = TimeDelta::try_minutes(45).unwrap();
+        let duration = SignedDuration::from_mins(45);
         assert_eq!(formatted_duration(duration), "45:00");
 
-        let duration = TimeDelta::try_minutes(60).unwrap();
+        let duration = SignedDuration::from_mins(60);
         assert_eq!(formatted_duration(duration), "1:00:00");
 
-        let duration = TimeDelta::try_minutes(31).unwrap() + TimeDelta::try_seconds(33).unwrap();
+        let duration = SignedDuration::from_mins(31) + SignedDuration::from_secs(33);
         assert_eq!(formatted_duration(duration), "31:33");
     }
 
@@ -278,11 +279,11 @@ mod tests {
 
     #[test]
     fn test_parse_duration() {
-        assert_eq!(parse_duration("0:59"), TimeDelta::try_seconds(59));
-        assert_eq!(parse_duration("7:06"), TimeDelta::try_seconds(426));
-        assert_eq!(parse_duration("0:07:06"), TimeDelta::try_seconds(426));
-        assert_eq!(parse_duration("1:00:00"), TimeDelta::try_hours(1));
-        assert_eq!(parse_duration(" 45:00 "), TimeDelta::try_minutes(45));
+        assert_eq!(parse_duration("0:59"), Some(SignedDuration::from_secs(59)));
+        assert_eq!(parse_duration("7:06"), Some(SignedDuration::from_secs(426)));
+        assert_eq!(parse_duration("0:07:06"), Some(SignedDuration::from_secs(426)));
+        assert_eq!(parse_duration("1:00:00"), Some(SignedDuration::from_hours(1)));
+        assert_eq!(parse_duration(" 45:00 "), Some(SignedDuration::from_mins(45)));
         assert_eq!(parse_duration(""), None);
         assert_eq!(parse_duration("abc"), None);
         assert_eq!(parse_duration("1:60"), None);
@@ -294,22 +295,22 @@ mod tests {
     #[test]
     fn test_parse_duration_reads_formatted_duration() {
         for seconds in [1, 59, 60, 61, 599, 3599, 3600, 3661, 36_000] {
-            let duration = TimeDelta::try_seconds(seconds).unwrap();
+            let duration = SignedDuration::from_secs(seconds);
             assert_eq!(parse_duration(&formatted_duration(duration)), Some(duration));
         }
     }
 
     #[test]
     fn test_excel_duration() {
-        assert!((excel_duration(TimeDelta::try_hours(24).unwrap()) - 1.0).abs() < f64::EPSILON);
-        assert!((excel_duration(TimeDelta::try_hours(6).unwrap()) - 0.25).abs() < f64::EPSILON);
-        assert!((excel_duration(TimeDelta::try_seconds(426).unwrap()) - 426.0 / 86_400.0).abs() < f64::EPSILON);
-        assert!(excel_duration(TimeDelta::zero()).abs() < f64::EPSILON);
+        assert!((excel_duration(SignedDuration::from_hours(24)) - 1.0).abs() < f64::EPSILON);
+        assert!((excel_duration(SignedDuration::from_hours(6)) - 0.25).abs() < f64::EPSILON);
+        assert!((excel_duration(SignedDuration::from_secs(426)) - 426.0 / 86_400.0).abs() < f64::EPSILON);
+        assert!(excel_duration(SignedDuration::ZERO).abs() < f64::EPSILON);
     }
 
     #[test]
     fn test_extract_datetime_from_name() {
-        let midnight = |year, month, day| NaiveDate::from_ymd_opt(year, month, day).unwrap().and_hms_opt(0, 0, 0);
+        let midnight = |year, month, day| Some(jiff::civil::date(year, month, day).at(0, 0, 0, 0));
         assert_eq!(extract_datetime_from_name("Basso 13.12.2018"), midnight(2018, 12, 13));
         assert_eq!(extract_datetime_from_name("SUBRHYTHM 8.3.2024"), midnight(2024, 3, 8));
         assert_eq!(

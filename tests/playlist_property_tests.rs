@@ -7,7 +7,7 @@
 use std::fmt::Write;
 use std::path::Path;
 
-use chrono::TimeDelta;
+use jiff::SignedDuration;
 use proptest::prelude::*;
 
 use playlist_formatter::playlist::Playlist;
@@ -55,7 +55,7 @@ fn serato_row() -> impl Strategy<Value = Vec<String>> {
 proptest! {
     #[test]
     fn parse_duration_reads_formatted_duration(seconds in 1_i64..1_000_000) {
-        let duration = TimeDelta::try_seconds(seconds).unwrap();
+        let duration = SignedDuration::from_secs(seconds);
         prop_assert_eq!(utils::parse_duration(&utils::formatted_duration(duration)), Some(duration));
     }
 
