@@ -61,6 +61,8 @@ impl Playlist {
     /// This can be either a Rekordbox or Serato exported playlist.
     /// The `path` gives the playlist name and is stored in the playlist, but is not read.
     pub fn from_txt_str(text: &str, path: &Path) -> Result<Self> {
+        // The file reader strips the byte order mark, but content from other sources may still have it
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
         let lines = Self::read_txt_lines(text);
         log::trace!("Lines ({}):", lines.len());
         log::trace!("{lines:#?}");
@@ -483,24 +485,19 @@ impl Playlist {
 
     /// Split txt content string to lines, and each line to separate items
     fn read_txt_lines(text: &str) -> Vec<Vec<String>> {
-        // Convert to lines and split each line from tab. This handles Rekordbox data.
         // Blank lines, such as the ones at the end of a file, carry no data.
-        let initial_lines: Vec<Vec<String>> = text
-            .lines()
-            .filter(|line| !line.trim().is_empty())
-            .map(|s| s.split('\t').map(|l| l.trim().to_string()).collect())
-            .collect();
+        let lines: Vec<&str> = text.lines().filter(|line| !line.trim().is_empty()).collect();
 
         // Check if this is a Serato txt: Serato has a divider on the second line
-        let is_serato = initial_lines
-            .get(1)
-            .and_then(|line| line.first())
-            .is_some_and(|value| !value.is_empty() && value.chars().all(|c| c == '-'));
-        if is_serato {
-            // This is a Serato txt, need to do some extra parsing here...
-            serato::read_serato_txt_lines(initial_lines)
+        if lines.get(1).is_some_and(|line| serato::is_divider_line(line)) {
+            // Serato uses fixed-width columns, so keep the lines untrimmed for the column positions
+            serato::read_serato_txt_lines(&lines)
         } else {
-            initial_lines
+            // Rekordbox separates the columns with tabs
+            lines
+                .iter()
+                .map(|line| line.split('\t').map(|value| value.trim().to_string()).collect())
+                .collect()
         }
     }
 }

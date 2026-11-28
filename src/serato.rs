@@ -9,6 +9,9 @@ use super::track::Track;
 use super::types::{FileFormat, PlaylistType};
 use super::utils;
 
+/// Number of spaces that separate two columns in a Serato TXT header line.
+const MIN_COLUMN_SEPARATOR_SPACES: usize = 2;
+
 /// Read a Serato CSV playlist file.
 pub fn read_serato_csv(path: &Path, data: &[BTreeMap<String, String>]) -> anyhow::Result<Playlist> {
     let info_row = data.first().context("Serato CSV has no playlist info row")?;
@@ -123,52 +126,67 @@ pub fn parse_serato_tracks_from_data(
     deduped_tracks
 }
 
+/// Split the fixed-width lines of a Serato TXT export into column values.
+///
+/// The column positions come from the header line,
+/// where columns are separated by runs of at least two spaces.
+/// Positions count characters, since Serato pads the columns by characters, not bytes.
+/// Divider lines are skipped, and every returned row has one value per header column.
 #[must_use]
-pub fn read_serato_txt_lines(initial_lines: Vec<Vec<String>>) -> Vec<Vec<String>> {
-    let header_line: String = initial_lines[0][0].clone();
-    let column_names: Vec<String> = header_line
-        .replace("     ", "\t")
-        .split('\t')
-        .filter_map(|s| {
-            let v = s.trim();
-            if s.is_empty() { None } else { Some(v.to_string()) }
-        })
-        .collect();
-
-    // Get starting location of each column item on a line
-    let mut column_start_indices: Vec<usize> = column_names
+pub fn read_serato_txt_lines(lines: &[&str]) -> Vec<Vec<String>> {
+    let Some(header_line) = lines.first() else {
+        return Vec::new();
+    };
+    let column_starts = column_start_positions(header_line);
+    lines
         .iter()
-        .filter_map(|field| header_line.find(field))
-        .collect();
+        .filter(|line| !is_divider_line(line))
+        .map(|line| split_fixed_width_line(line, &column_starts))
+        .collect()
+}
 
-    // Extract each column item from the line, starting from the end of the line
-    column_start_indices.reverse();
-    let mut serato_lines: Vec<Vec<String>> = Vec::new();
-    for line in initial_lines {
-        // skip the divider lines
-        if line[0].chars().all(|c| c == '-') {
-            continue;
-        }
-        let mut split_line: Vec<String> = Vec::new();
-        let mut remaining_line: String = line[0].clone();
-        for index in &column_start_indices {
-            // some lines do not contain data in all fields
-            if *index >= remaining_line.len() {
-                continue;
+/// Return true for a Serato TXT divider line, which consists of only dashes.
+#[must_use]
+pub fn is_divider_line(line: &str) -> bool {
+    let trimmed = line.trim();
+    !trimmed.is_empty() && trimmed.chars().all(|c| c == '-')
+}
+
+/// Get the character position where each column starts in a Serato TXT header line.
+fn column_start_positions(header_line: &str) -> Vec<usize> {
+    let mut starts = Vec::new();
+    let mut spaces_before = usize::MAX;
+    for (position, character) in header_line.chars().enumerate() {
+        if character.is_whitespace() {
+            spaces_before = spaces_before.saturating_add(1);
+        } else {
+            // A single space separates the words of a column name such as "start time"
+            if spaces_before >= MIN_COLUMN_SEPARATOR_SPACES {
+                starts.push(position);
             }
-            let (string_left, value) = remaining_line.split_at(*index);
-            split_line.push(value.trim().to_string());
-            remaining_line = string_left.to_string();
+            spaces_before = 0;
         }
-        // Convert line item order since we extracted items in reverse order
-        split_line.reverse();
-        // pad line in case some columns did not have any data
-        while split_line.len() < column_names.len() {
-            split_line.push(String::new());
-        }
-        serato_lines.push(split_line);
     }
-    serato_lines
+    starts
+}
+
+/// Split one fixed-width line into the values starting at the given character positions.
+fn split_fixed_width_line(line: &str, column_starts: &[usize]) -> Vec<String> {
+    let characters: Vec<char> = line.chars().collect();
+    column_starts
+        .iter()
+        .enumerate()
+        .map(|(index, &start)| {
+            let end = column_starts
+                .get(index + 1)
+                .copied()
+                .unwrap_or(characters.len())
+                .min(characters.len());
+            characters
+                .get(start..end)
+                .map_or_default(|value| value.iter().collect::<String>().trim().to_string())
+        })
+        .collect()
 }
 
 fn parse_track_with_time_from_row(start_date: NaiveDate, row: &BTreeMap<String, String>) -> Track {

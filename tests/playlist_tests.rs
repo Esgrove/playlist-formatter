@@ -1,7 +1,8 @@
+use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
-use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
+use chrono::{NaiveDate, NaiveDateTime, NaiveTime, TimeDelta};
 
 use playlist_formatter::playlist::Playlist;
 use playlist_formatter::types::{FileFormat, PlaylistType};
@@ -171,5 +172,116 @@ fn serato_csv_row_with_missing_fields_is_kept() -> anyhow::Result<()> {
     assert_eq!(playlist.tracks.len(), 3);
     assert_eq!(playlist.tracks[2].title, "Third Song");
     assert_eq!(playlist.tracks[2].artist, "Third Artist");
+    Ok(())
+}
+
+/// Column widths of the Serato TXT export in `tests/files/serato.txt`, in characters.
+const SERATO_TXT_COLUMN_WIDTHS: [usize; 6] = [36, 17, 29, 29, 13, 9];
+
+/// Format one Serato TXT line by padding each value to its column width in characters.
+fn serato_txt_line(values: [&str; 7]) -> String {
+    let mut line = String::new();
+    for (value, width) in values.iter().zip(SERATO_TXT_COLUMN_WIDTHS) {
+        write!(line, "{value:<width$}").unwrap();
+    }
+    line.push_str(values[6]);
+    line.trim_end().to_string()
+}
+
+/// Build Serato TXT content from the info row and track rows, with the divider lines Serato writes.
+fn serato_txt(rows: &[[&str; 7]]) -> String {
+    let header = serato_txt_line(["name", "artist", "start time", "end time", "playtime", "deck", "notes"]);
+    let divider = "-".repeat(header.chars().count());
+    let mut lines = vec![header, divider.clone()];
+    for row in rows {
+        lines.push(serato_txt_line(*row));
+        lines.push(divider.clone());
+    }
+    lines.join("\n")
+}
+
+#[test]
+fn serato_txt_with_non_ascii_values() -> anyhow::Result<()> {
+    let text = serato_txt(&[
+        [
+            "Serato 30.3.2023",
+            "",
+            "30.3.2023, 16.04.53 EEST",
+            "",
+            "00:01:16",
+            "",
+            "",
+        ],
+        [
+            "Doctor Love (Clivillés Edit)",
+            "Beyoncé & Ñandú",
+            "16.04.53 EEST",
+            "16.05.22 EEST",
+            "00:00:29",
+            "1",
+            "",
+        ],
+        ["Ääni", "Ölö", "16.05.22 EEST", "16.06.09 EEST", "00:00:47", "2", "note"],
+    ]);
+    let playlist = Playlist::from_txt_str(&text, Path::new("serato.txt"))?;
+    assert_eq!(playlist.tracks.len(), 2);
+    assert_eq!(playlist.tracks[0].title, "Doctor Love (Clivillés Edit)");
+    assert_eq!(playlist.tracks[0].artist, "Beyoncé & Ñandú");
+    assert_eq!(playlist.tracks[0].play_time, TimeDelta::try_seconds(29));
+    assert_eq!(playlist.tracks[1].title, "Ääni");
+    assert_eq!(playlist.tracks[1].artist, "Ölö");
+    assert_eq!(playlist.tracks[1].play_time, TimeDelta::try_seconds(47));
+    Ok(())
+}
+
+#[test]
+fn serato_txt_with_empty_first_column() -> anyhow::Result<()> {
+    let text = serato_txt(&[
+        [
+            "Serato 30.3.2023",
+            "",
+            "30.3.2023, 16.04.53 EEST",
+            "",
+            "00:00:29",
+            "",
+            "",
+        ],
+        [
+            "",
+            "Nameless Artist",
+            "16.04.53 EEST",
+            "16.05.22 EEST",
+            "00:00:29",
+            "",
+            "",
+        ],
+    ]);
+    let playlist = Playlist::from_txt_str(&text, Path::new("serato.txt"))?;
+    assert_eq!(playlist.tracks.len(), 1);
+    assert_eq!(playlist.tracks[0].title, "");
+    assert_eq!(playlist.tracks[0].artist, "Nameless Artist");
+    Ok(())
+}
+
+#[test]
+fn serato_txt_with_byte_order_mark() -> anyhow::Result<()> {
+    let text = format!(
+        "\u{feff}{}",
+        serato_txt(&[
+            [
+                "Serato 30.3.2023",
+                "",
+                "30.3.2023, 16.04.53 EEST",
+                "",
+                "00:00:29",
+                "",
+                ""
+            ],
+            ["Song", "Artist", "16.04.53 EEST", "16.05.22 EEST", "00:00:29", "", ""],
+        ])
+    );
+    let playlist = Playlist::from_txt_str(&text, Path::new("serato.txt"))?;
+    assert_eq!(playlist.playlist_type, PlaylistType::Serato);
+    assert_eq!(playlist.tracks.len(), 1);
     Ok(())
 }
