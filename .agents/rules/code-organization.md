@@ -68,6 +68,10 @@ Declaration sorting is subordinate to correctness and lifetime or initialization
 
 - Keep unit tests next to the code they exercise,
   and integration tests in `tests/` with playlist fixtures in `tests/files/`.
+- Name the property test files `tests/<topic>_property_tests.rs` and the CLI test files `tests/<binary>_cli_tests.rs`.
+  When a property test finds a failure, add the shrunk input as a regular test with the fix.
+- Run the binary in CLI tests with a temporary `HOME` and `USERPROFILE`, a temporary `PLAYFMT_CONFIG` file, and `NO_COLOR`,
+  so tests never read or write the user's config, Dropbox directory, or shell completion directories.
 - Never nest modules inside test modules.
   Every test module is a separate root-level `#[cfg(test)]` module, and none is wrapped in a parent `mod tests`.
 - When several files share test helpers, put them in a `#[cfg(test)]` gated module such as `test_helpers.rs`

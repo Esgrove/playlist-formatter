@@ -1,7 +1,7 @@
 ---
 name: all-checks
 description: Run the complete applicable playlist-formatter verification suite, fix issues, and report remaining coverage gaps.
-argument-hint: "[all|rust] [check-only] [additional instructions]"
+argument-hint: "[all|rust] [check-only] [coverage] [additional instructions]"
 ---
 
 # Run all checks
@@ -14,6 +14,7 @@ Default to the whole repository, fixing issues found by the checks and rerunning
 `check-only` runs non-autofixing checks and reports issues
 without editing tracked source, configuration, lockfiles, or test expectations.
 Do not use autofixing commands in check-only mode.
+`coverage` also writes the test coverage report.
 State the selected scope, opt-in tiers, and mode before starting.
 
 ## Scope and preparation
@@ -24,12 +25,14 @@ Accept these scope selectors, case-insensitively:
 - `rust`: the maintained `playfmt` CLI and library in `src/`, the integration tests and fixtures in `tests/`,
   `Cargo.toml`, `Cargo.lock`, and the shell scripts.
 
-Read root `AGENTS.md`, `README.md`, `build.sh`, `install.sh`, `common.sh`, `.github/workflows/rust.yml`,
+Read root `AGENTS.md`, `README.md`, `test.sh`, `fuzz.sh`, `xtask.toml`, `common.sh`, `.github/workflows/rust.yml`,
 and the pre-commit configuration before running commands.
 The current scripts are authoritative if this checklist becomes stale.
 
 1. Record `git status --short`, the host OS and architecture, and the available toolchain versions
-   (`cargo`, `rustc`, and `prek`).
+   (`cargo`, `rustc`, the nightly toolchain, `cargo-nextest`, `cargo-llvm-cov`, `cargo-fuzz`, `xtask`,
+   `prek`, `shfmt`, and `shellcheck`).
+   `./setup-dev.sh --dryrun` lists how to install the missing ones; do not install them without permission.
    Preserve existing work.
    Do not stage, commit, or run destructive Git commands.
    Do not clean build directories unless a check requires it.
@@ -63,7 +66,15 @@ Run from the repository root, scoped to the selected area:
 2. `cargo clippy --all-targets --locked -- -Dwarnings`.
    When fixing, run `cargo clippy --fix --allow-dirty --all-targets` first.
 3. `cargo build --locked`.
-4. `cargo test --locked --no-fail-fast`, including the integration tests in `tests/playlist_tests.rs`.
+4. `cargo nextest run --locked --no-fail-fast`, then `cargo test --locked --doc`, since nextest skips doc tests.
+   Without cargo-nextest, run `cargo test --locked --no-fail-fast`.
+   This includes the integration, CLI, and property tests in `tests/`.
+5. `./fuzz.sh --fuzz-time 30`, which fuzzes each target in `fuzz/` and skips with a notice without nightly or cargo-fuzz.
+   Report a skip as blocked.
+6. With `coverage`, `cargo llvm-cov nextest --locked --html`, and report the report path
+   `target/llvm-cov/html/index.html` and the total line coverage.
+
+`./test.sh` runs steps 1, 2, 4, and 5 through the xtask `test` group when `xtask` is installed.
 
 CI runs the build and tests on Linux, macOS, and Windows.
 Report the platforms that were not checked locally as unavailable.

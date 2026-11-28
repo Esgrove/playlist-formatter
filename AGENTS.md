@@ -11,13 +11,20 @@ It expects Finnish date and time formatting in the exported timestamps.
 
 - `src/lib.rs`: the library, with the playlist model in `playlist.rs`,
   the input formats in `serato.rs`, `rekordbox.rs`, and `formatted.rs`,
-  the track model in `track.rs`, the format enums in `types.rs`, and helpers in `utils.rs`.
+  the track model in `track.rs`, the format enums in `types.rs`, helpers in `utils.rs`,
+  the user config file in `config.rs`, and shell completion generation in `completion.rs`.
 - `src/main.rs` and `src/cli.rs`: the `playfmt` binary and its clap arguments.
-- `tests/playlist_tests.rs`: integration tests reading the playlist fixtures in `tests/files/`.
-- `build.sh`, `install.sh`, and the shared `common.sh` shell helpers.
+- `tests/playlist_tests.rs`: integration tests parsing playlist content and the fixtures in `tests/files/`.
+- `tests/playfmt_cli_tests.rs`: tests that run the `playfmt` binary with a temporary home directory and config file.
+- `tests/playlist_property_tests.rs`: proptest properties for the parsers and duration helpers.
+- `fuzz/`: cargo-fuzz targets for the TXT and CSV parsers, in a separate workspace that needs the nightly toolchain.
+- `playfmt.toml`: an example user config file.
+- `xtask.toml`: the test, coverage, install, and bump task groups for the cli-tools `xtask` runner.
+- `test.sh`, `fuzz.sh`, `setup-dev.sh`, `build.sh`, `install.sh`, `completions.sh`,
+  and the shared `common.sh` shell helpers.
   Version tags are created with the cli-tools `vtag` binary.
 - `.github/workflows/rust.yml`: Rust build and tests on Linux, macOS, and Windows,
-  plus `cargo fmt --check` and clippy.
+  plus `cargo fmt --check` and clippy on every platform.
 
 ## Planning
 
@@ -32,8 +39,14 @@ After making Rust changes, always run:
 cargo clippy --fix --allow-dirty --all-targets
 cargo fmt
 cargo clippy --all-targets -- -Dwarnings
-cargo test
+cargo nextest run
+cargo test --doc
 ```
+
+`cargo test` also runs every test when cargo-nextest is not installed.
+`./test.sh` runs the formatting check, clippy, all tests, and the fuzz targets,
+through `xtask` when it is installed.
+`./test.sh --coverage` also writes an HTML coverage report with cargo-llvm-cov.
 
 Run the pre-commit hooks with `prek` for changed files.
 They run shfmt and ShellCheck for the shell scripts,
@@ -44,19 +57,26 @@ prek run --files <paths>
 ```
 
 ```shell
+# Install the development tools
+./setup-dev.sh
+
+# Fuzz each parser for the given number of seconds
+./fuzz.sh --fuzz-time 30
+
 # Build the release binary into the repository root
 ./build.sh
 
-# Install playfmt with cargo install
+# Install playfmt with cargo install, and its shell completions
 ./install.sh
 ```
 
 ## Code Style
 
 - Rust 2024 with `.rustfmt.toml` (`max_width = 120`).
-- Clippy `pedantic` and `nursery` warn, `unwrap_used` and `enum_glob_use` are denied,
+- Clippy `pedantic` and `nursery` are denied,
+  as are `unwrap_used`, `indexing_slicing`, `string_slice`, `panic`, and the other lints in `Cargo.toml`,
   and `unsafe_code` is forbidden.
-  `clippy.toml` allows `unwrap` in tests.
+  `clippy.toml` allows `unwrap`, indexing, and panics in tests.
 - Use `anyhow` for errors, `clap` derive macros for arguments,
   `log` with `env_logger` for logging, and `colored` for terminal output.
 - Keep playlist logic in the library and the binary focused on arguments and output.

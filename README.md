@@ -88,29 +88,71 @@ After this you should have `playfmt` available globally.
 **Note:** Cargo will put the binary under `$HOME/.cargo/bin` by default,
 which needs to be added to PATH so the binaries installed through Cargo will be found.
 
-## Format Rust code
+## Development
 
-Using [rustfmt](https://github.com/rust-lang/rustfmt)
+Install the development tools:
+the nightly toolchain for fuzzing, cargo-nextest, cargo-llvm-cov, cargo-fuzz, cargo-edit,
+prek, shellcheck, and shfmt, and the prek git hooks:
+
+```shell
+./setup-dev.sh
+```
+
+### Test
+
+`./test.sh` checks formatting, runs clippy,
+runs the unit, integration, CLI, property, and doc tests,
+and fuzzes each parser for 30 seconds.
+It runs the `test` group of [xtask.toml](xtask.toml) when the cli-tools `xtask` runner is installed,
+and otherwise runs the same checks with cargo.
+
+```shell
+./test.sh
+# Skip fuzzing, and run 1000 cases for each property test
+./test.sh --no-fuzz --cases 1000
+# Or with xtask
+xtask
+```
+
+### Coverage
+
+Write an HTML coverage report to `target/llvm-cov/html/index.html`
+with [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov):
+
+```shell
+./test.sh --coverage
+# Or directly
+cargo llvm-cov nextest --html --open
+```
+
+### Fuzzing
+
+The [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) targets in `fuzz/` parse arbitrary TXT and CSV content,
+starting from the playlist fixtures in `tests/files/`.
+Fuzzing needs the nightly toolchain.
+
+```shell
+./fuzz.sh --fuzz-time 60
+```
+
+### Format and lint
+
+Using [rustfmt](https://github.com/rust-lang/rustfmt) and [Clippy](https://github.com/rust-lang/rust-clippy):
 
 ```shell
 cargo fmt
+cargo clippy --all-targets -- -Dwarnings
 ```
 
-## Lint Rust code
-
-Using [Clippy](https://github.com/rust-lang/rust-clippy)
-
-```shell
-cargo clippy
-cargo clippy --fix
-```
-
-## Update Rust dependencies
+### Update dependencies
 
 ```shell
 cargo update
+# Or upgrade to new major versions, run the checks, and commit the Cargo files
+xtask update -c
 ```
 
-## TODO
+### Release
 
-- Add unit tests
+Bump the version with `xtask bump -c`,
+and create the git version tags with the cli-tools `vtag` binary.
