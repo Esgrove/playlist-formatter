@@ -1,3 +1,5 @@
+//! Enums for the playlist file formats, output formats, and playlist sources.
+
 use std::str::FromStr;
 
 use anyhow::anyhow;
@@ -61,6 +63,7 @@ impl FromStr for OutputFormat {
 }
 
 impl OutputFormat {
+    /// Get the lowercase file extension for this format, without the dot.
     #[must_use]
     pub fn to_extension(&self) -> String {
         self.to_string().to_lowercase()

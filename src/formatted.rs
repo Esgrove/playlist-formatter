@@ -1,3 +1,5 @@
+//! Reading formatted CSV playlists, written by this program or by the legacy Python version.
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -18,7 +20,8 @@ const TIME_FORMAT: &str = "%H:%M:%S";
 ///
 /// Reads both the files this program writes, with the "Playtime", "Start time", and "End time" columns,
 /// and the files of the legacy Python version, which have only the time of day as the start time.
-pub fn read_formatted_csv(path: &Path, data: &[BTreeMap<String, String>]) -> anyhow::Result<Playlist> {
+#[must_use]
+pub fn read_formatted_csv(path: &Path, data: &[BTreeMap<String, String>]) -> Playlist {
     let playlist_name = path
         .file_stem()
         .map_or_else(String::new, |stem| stem.to_string_lossy().to_string());
@@ -31,7 +34,7 @@ pub fn read_formatted_csv(path: &Path, data: &[BTreeMap<String, String>]) -> any
     let max_title_length: usize = tracks.iter().map(Track::title_length).max().unwrap_or(0);
     let max_playtime_length: usize = utils::get_max_playtime_length(&tracks);
 
-    Ok(Playlist {
+    Playlist {
         date: playlist_date,
         file: PathBuf::from(path),
         file_format: FileFormat::Csv,
@@ -42,7 +45,7 @@ pub fn read_formatted_csv(path: &Path, data: &[BTreeMap<String, String>]) -> any
         max_title_length,
         max_playtime_length,
         total_duration,
-    })
+    }
 }
 
 /// Parse track data from dictionary.

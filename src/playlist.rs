@@ -1,3 +1,5 @@
+//! The playlist model: reading playlist files, printing them, and writing them as TXT, CSV, or XLSX.
+
 use std::cmp::max;
 use std::collections::BTreeMap;
 use std::env;
@@ -6,7 +8,6 @@ use std::fs::File;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
-use std::string::String;
 
 use anyhow::{Context, Result, anyhow};
 use chrono::{NaiveDateTime, TimeDelta};
@@ -22,16 +23,25 @@ use super::{formatted, rekordbox, serato, utils};
 /// Holds imported playlist data
 #[derive(Debug)]
 pub struct Playlist {
+    /// Date and start time of the playlist, from the playlist data or a date in its name.
     pub date: Option<NaiveDateTime>,
+    /// File format the playlist was read from.
     pub file_format: FileFormat,
+    /// Path of the playlist file.
     pub file: PathBuf,
+    /// Playlist name, from the playlist data or the file name.
     pub name: String,
+    /// DJ software the playlist comes from.
     pub playlist_type: PlaylistType,
+    /// Sum of the track play times, when any track has one.
     pub total_duration: Option<TimeDelta>,
+    /// Played tracks in order, with consecutive duplicates merged.
     pub tracks: Vec<Track>,
-    // helpers for formatting
+    /// Longest artist name in characters, for aligning the printed columns.
     pub max_artist_length: usize,
+    /// Longest track title in characters, for aligning the printed columns.
     pub max_title_length: usize,
+    /// Longest formatted play time in characters, zero when no track has a play time.
     pub max_playtime_length: usize,
 }
 
@@ -52,6 +62,10 @@ pub struct SaveOptions {
 
 impl Playlist {
     /// Initialize playlist from given filepath
+    ///
+    /// # Errors
+    /// Returns an error if the file extension is not a supported playlist format,
+    /// the file cannot be read, or its content is not a valid playlist.
     pub fn new(file: &Path) -> Result<Self> {
         match utils::playlist_format(file)? {
             FileFormat::Csv => {
@@ -75,6 +89,10 @@ impl Playlist {
     ///
     /// This can be either a Rekordbox or Serato exported playlist.
     /// The `path` gives the playlist name and is stored in the playlist, but is not read.
+    ///
+    /// # Errors
+    /// Returns an error if the content is empty, is not a Serato or Rekordbox playlist,
+    /// or is missing a required column or the Serato playlist info row.
     pub fn from_txt_str(text: &str, path: &Path) -> Result<Self> {
         // The file reader strips the byte order mark, but content from other sources may still have it
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
@@ -96,8 +114,9 @@ impl Playlist {
 
         // Map track data to a dictionary (header key: track value)
         let data: Vec<BTreeMap<String, String>> = {
-            lines[1..]
+            lines
                 .iter()
+                .skip(1)
                 .map(|line| {
                     let mut items: BTreeMap<String, String> = BTreeMap::new();
                     // header map contains the index of the value corresponding to the key
@@ -142,6 +161,10 @@ impl Playlist {
     ///
     /// This can be either a Serato playlist or an already formatted file.
     /// The `path` gives the playlist name and is stored in the playlist, but is not read.
+    ///
+    /// # Errors
+    /// Returns an error if the CSV header cannot be read,
+    /// or a Serato playlist is missing a required column or the playlist info row.
     pub fn from_csv_reader<R: Read>(input: R, path: &Path) -> Result<Self> {
         // Flexible parsing keeps rows that have fewer fields than the header
         let mut reader = ReaderBuilder::new().flexible(true).from_reader(input);
@@ -168,7 +191,7 @@ impl Playlist {
         // Check if this is an already-formatted CSV
         let formatted_fields = ["Artist", "", "Title"];
         if formatted_fields.into_iter().all(|field| header_map.contains_key(field)) {
-            formatted::read_formatted_csv(path, &data)
+            Ok(formatted::read_formatted_csv(path, &data))
         } else {
             // This should be a Serato CSV
             let required_serato_fields = ["name", "artist"];
@@ -198,9 +221,9 @@ impl Playlist {
         if let Some(duration) = self.total_duration {
             print!(", Total duration: {}", utils::formatted_duration(duration));
             // Calculate average only if we have tracks
-            #[allow(clippy::cast_possible_wrap)]
-            if !self.tracks.is_empty()
-                && let Some(average_seconds) = TimeDelta::try_seconds(duration.num_seconds() / self.tracks.len() as i64)
+            if let Ok(track_count) = i64::try_from(self.tracks.len())
+                && track_count > 0
+                && let Some(average_seconds) = TimeDelta::try_seconds(duration.num_seconds() / track_count)
             {
                 print!(" (avg. {} per track)", utils::formatted_duration(average_seconds));
             }
@@ -309,6 +332,10 @@ impl Playlist {
     }
 
     /// Write playlist to given file.
+    ///
+    /// # Errors
+    /// Returns an error if the output file exists and overwriting is not enabled,
+    /// the output file extension is not a supported output format, or writing the file fails.
     pub fn save_to_file(&self, options: &SaveOptions) -> Result<()> {
         let path = self.get_output_file_path(options);
         log::info!("Saving to: {}", path.display());

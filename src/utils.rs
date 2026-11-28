@@ -1,8 +1,9 @@
+//! Shared helpers for durations, dates in playlist names, output paths, and file names.
+
 use std::ffi::OsStr;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
-use std::string::String;
 use std::sync::LazyLock;
 
 use anyhow::Context;
@@ -130,14 +131,12 @@ pub fn parse_duration(value: &str) -> Option<TimeDelta> {
 
 /// Convert a duration to an Excel time value, which counts days, so one hour is 1/24.
 #[must_use]
-#[allow(
-    clippy::cast_precision_loss,
-    reason = "play times are far below the 2^52 seconds where f64 loses precision"
-)]
 pub fn excel_duration(duration: TimeDelta) -> f64 {
     duration.num_seconds() as f64 / SECONDS_PER_DAY
 }
 
+/// Find a date written as dd.mm.yyyy or yyyy.mm.dd in a playlist name, and return it at midnight.
+#[must_use]
 pub fn extract_datetime_from_name(input: &str) -> Option<NaiveDateTime> {
     if let Some(caps) = RE_DD_MM_YYYY.captures(input) {
         let day = caps.get(1)?.as_str().parse::<u32>().ok()?;
@@ -185,6 +184,9 @@ pub fn get_max_playtime_length(tracks: &[Track]) -> usize {
 }
 
 /// Get playlist format enum from the file extension.
+///
+/// # Errors
+/// Returns an error if the file has no extension or the extension is not a supported playlist format.
 pub fn playlist_format(file: &Path) -> Result<FileFormat> {
     let extension: &str = match file.extension() {
         None => {
@@ -200,37 +202,6 @@ pub fn playlist_format(file: &Path) -> Result<FileFormat> {
         Some(ext) => ext.to_str().context("Failed to parse file extension")?,
     };
     FileFormat::from_str(extension)
-}
-
-/// Normalize a path that might not exist.
-// Copied from Cargo
-// https://github.com/rust-lang/cargo/blob/fede83ccf973457de319ba6fa0e36ead454d2e20/src/cargo/util/paths.rs#L61
-#[must_use]
-pub fn normalize_path(path: &Path) -> PathBuf {
-    let mut components = path.components().peekable();
-    let mut ret = if let Some(c @ std::path::Component::Prefix(..)) = components.peek().copied() {
-        components.next();
-        PathBuf::from(c.as_os_str())
-    } else {
-        PathBuf::new()
-    };
-
-    for component in components {
-        match component {
-            std::path::Component::Prefix(..) => unreachable!(),
-            std::path::Component::RootDir => {
-                ret.push(component.as_os_str());
-            }
-            std::path::Component::CurDir => {}
-            std::path::Component::ParentDir => {
-                ret.pop();
-            }
-            std::path::Component::Normal(c) => {
-                ret.push(c);
-            }
-        }
-    }
-    ret
 }
 
 /// Replace each of the given characters in the input with a dash.

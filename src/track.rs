@@ -1,16 +1,24 @@
+//! The track model: one played track with its artist, title, and times.
+
 use std::fmt;
 use std::ops::{Add, AddAssign};
-use std::string::String;
 
 use chrono::{NaiveDateTime, TimeDelta};
 
 /// Represents one played track.
+///
+/// Two tracks are equal when they have the same artist and title, whatever their times.
 #[derive(Debug, Clone)]
 pub struct Track {
+    /// Artist name.
     pub artist: String,
+    /// Track title.
     pub title: String,
+    /// When the track started playing.
     pub start_time: Option<NaiveDateTime>,
+    /// When the track stopped playing.
     pub end_time: Option<NaiveDateTime>,
+    /// How long the track played.
     pub play_time: Option<TimeDelta>,
 }
 

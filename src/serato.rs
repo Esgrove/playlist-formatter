@@ -1,3 +1,5 @@
+//! Reading Serato DJ Pro CSV and TXT playlist exports.
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -19,6 +21,9 @@ const MIN_COLUMN_SEPARATOR_SPACES: usize = 2;
 const MIDNIGHT_ROLLOVER_THRESHOLD: TimeDelta = TimeDelta::hours(12);
 
 /// Read a Serato CSV playlist file.
+///
+/// # Errors
+/// Returns an error if there is no playlist info row.
 pub fn read_serato_csv(path: &Path, data: &[BTreeMap<String, String>]) -> anyhow::Result<Playlist> {
     let info_row = data.first().context("Serato CSV has no playlist info row")?;
     let file_name = path
@@ -46,6 +51,9 @@ pub fn read_serato_csv(path: &Path, data: &[BTreeMap<String, String>]) -> anyhow
 }
 
 /// Read data from a Serato txt playlist.
+///
+/// # Errors
+/// Returns an error if the header is missing the artist or name column, or there is no playlist info row.
 pub fn read_serato_txt(
     path: &Path,
     name: String,

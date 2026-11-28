@@ -30,6 +30,10 @@ strum = { version = "0.28.0", features = ["derive"] }
 strum_macros = "0.28.0"
 toml = "1.2.3"
 
+[dev-dependencies]
+proptest = "1.12.0"
+tempfile = "3.27.0"
+
 [[bin]]
 name = "playfmt"
 path = "src/main.rs"
@@ -47,13 +51,26 @@ unsafe_code = "forbid"
 
 [lints.clippy]
 # https://rust-lang.github.io/rust-clippy/master/index.html
-unwrap_used = "deny"
-enum_glob_use = "deny"
-nursery = { level = "warn", priority = -1 }
-pedantic = { level = "warn", priority = -1 }
-missing_errors_doc = "allow"
-missing_panics_doc = "allow"
+fn_params_excessive_bools = "allow"
+struct_excessive_bools = "allow"
+cast_possible_truncation = "allow"
+cast_precision_loss = "allow"
+cast_sign_loss = "allow"
 
-[dev-dependencies]
-proptest = "1.12.0"
-tempfile = "3.27.0"
+cast_possible_wrap = "deny"
+char_lit_as_u8 = "deny"
+enum_glob_use = "deny"
+exit = "deny"
+fn_to_numeric_cast = "deny"
+fn_to_numeric_cast_with_truncation = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+panic_in_result_fn = "deny"
+ptr_as_ptr = "deny"
+string_slice = "deny"
+unchecked_time_subtraction = "deny"
+unimplemented = "deny"
+unnecessary_cast = "deny"
+unwrap_used = "deny"
+nursery = { level = "deny", priority = -1 }
+pedantic = { level = "deny", priority = -1 }

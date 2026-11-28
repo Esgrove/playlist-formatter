@@ -1,3 +1,6 @@
+//! Command line arguments of `playfmt`,
+//! and the run settings combined from them and the user config file.
+
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
@@ -11,7 +14,6 @@ use playlist_formatter::types::OutputFormat;
 
 /// DJ playlist formatting utility
 #[derive(Parser)]
-#[allow(clippy::struct_excessive_bools)]
 #[command(
     author,
     version,
@@ -63,7 +65,10 @@ pub struct Args {
         value_name = "OUTPUT_FILE",
         conflicts_with = "output"
     )]
-    #[allow(clippy::option_option)]
+    #[expect(
+        clippy::option_option,
+        reason = "--save without a value saves to the default path, so the flag and its value are both optional"
+    )]
     save: Option<Option<String>>,
 
     /// Print the shell completion script, or install it with --install
@@ -73,6 +78,27 @@ pub struct Args {
     /// Install the shell completion script to the shell's completion directory
     #[arg(short = 'I', long, requires = "completion")]
     pub install: bool,
+}
+
+/// Settings for one run, combined from the command line arguments and the user config file.
+#[derive(Default, Debug, Clone)]
+pub struct CliConfig {
+    /// Put the output file in the default directory.
+    pub default: bool,
+    /// Overwrite an existing output file.
+    pub force: bool,
+    /// Do not print the playlist.
+    pub quiet: bool,
+    /// Save the formatted playlist to a file.
+    pub save: bool,
+    /// How to print the playlist.
+    pub style: FormattingStyle,
+    /// Output file name or path.
+    pub output_path: Option<String>,
+    /// Default directory for the output file from the user config.
+    pub save_dir: Option<PathBuf>,
+    /// Output format when the output path has no supported extension.
+    pub output_format: OutputFormat,
 }
 
 /// Logging level
@@ -95,28 +121,6 @@ pub enum FormattingStyle {
     /// Pretty formatting for human readable formatted CLI output
     #[default]
     Pretty,
-}
-
-/// Settings for one run, combined from the command line arguments and the user config file.
-#[derive(Default, Debug, Clone)]
-#[allow(clippy::struct_excessive_bools)]
-pub struct CliConfig {
-    /// Put the output file in the default directory.
-    pub default: bool,
-    /// Overwrite an existing output file.
-    pub force: bool,
-    /// Do not print the playlist.
-    pub quiet: bool,
-    /// Save the formatted playlist to a file.
-    pub save: bool,
-    /// How to print the playlist.
-    pub style: FormattingStyle,
-    /// Output file name or path.
-    pub output_path: Option<String>,
-    /// Default directory for the output file from the user config.
-    pub save_dir: Option<PathBuf>,
-    /// Output format when the output path has no supported extension.
-    pub output_format: OutputFormat,
 }
 
 impl CliConfig {
@@ -165,6 +169,7 @@ impl CliConfig {
 }
 
 impl Level {
+    /// Get the `log` crate level filter for this level.
     pub const fn to_log_filter(&self) -> log::LevelFilter {
         match self {
             Self::Trace => log::LevelFilter::Trace,

@@ -1,3 +1,10 @@
+//! Integration tests that parse playlist content and the fixtures in `tests/files`, and write output files.
+
+#![expect(
+    clippy::panic_in_result_fn,
+    reason = "tests return Result to use the question mark operator, and their assertions are what they test"
+)]
+
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;

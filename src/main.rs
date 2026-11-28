@@ -1,3 +1,5 @@
+//! The `playfmt` binary: parses the command line, prints the formatted playlist, and saves it to a file.
+
 mod cli;
 
 use std::io::Write;
@@ -50,6 +52,7 @@ fn main() -> Result<()> {
     Ok(())
 }
 
+/// Initialize the logger, printing info messages without a level prefix.
 fn init_logger(log_level: Option<&Level>) {
     // Get logging level to use
     let log_level_filter = log_level.map_or(LevelFilter::Info, cli::Level::to_log_filter);
@@ -69,6 +72,7 @@ fn init_logger(log_level: Option<&Level>) {
     log::debug!("Using log level: {log_level_filter}");
 }
 
+/// Check that the playlist file exists and return its absolute path.
 fn parse_input_path(input: &Path) -> Result<PathBuf> {
     if input.as_os_str().is_empty() {
         anyhow::bail!("Empty input file");

@@ -1,3 +1,5 @@
+//! Reading Rekordbox TXT playlist exports.
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -7,6 +9,9 @@ use super::types::{FileFormat, PlaylistType};
 use super::utils;
 
 /// Read data from a Rekordbox txt playlist.
+///
+/// # Errors
+/// Returns an error if the header is missing the artist or track title column.
 pub fn read_rekordbox_txt(
     path: &Path,
     name: String,
