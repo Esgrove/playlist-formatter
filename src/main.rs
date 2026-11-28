@@ -3,19 +3,27 @@ mod cli;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use anyhow::Result;
-use clap::Parser;
+use anyhow::{Context, Result};
+use clap::{CommandFactory, Parser};
 use log::LevelFilter;
 
 use crate::cli::{Args, CliConfig, FormattingStyle, Level};
 
+use playlist_formatter::completion::generate_shell_completion;
 use playlist_formatter::config::UserConfig;
 use playlist_formatter::playlist::{Playlist, SaveOptions};
 
 fn main() -> Result<()> {
     let args = Args::parse();
     init_logger(args.log.as_ref());
-    let absolute_input_path = parse_input_path(&args.file)?;
+    if let Some(shell) = args.completion {
+        if let Some(path) = generate_shell_completion(shell, Args::command(), args.install, env!("CARGO_BIN_NAME"))? {
+            println!("Completion file generated to: {}", path.display());
+        }
+        return Ok(());
+    }
+    let input_file = args.file.as_deref().context("Playlist file is required")?;
+    let absolute_input_path = parse_input_path(input_file)?;
     let config = CliConfig::from_args(args, UserConfig::load()?);
     let playlist = Playlist::new(&absolute_input_path)?;
 

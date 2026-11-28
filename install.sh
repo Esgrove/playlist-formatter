@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eo pipefail
 
-# Install playfmt to the Cargo bin directory with cargo install.
+# Install playfmt to the Cargo bin directory with cargo install, and its shell completions.
 
 # Import common functions
 DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -10,7 +10,8 @@ source "$DIR/common.sh"
 
 USAGE="Usage: $0 [OPTIONS]
 
-Install playfmt to the Cargo bin directory with cargo install --locked.
+Install playfmt to the Cargo bin directory with cargo install --locked,
+and install its shell completions with completions.sh.
 
 OPTIONS: All options are optional
     -h | --help
@@ -54,3 +55,5 @@ if [ -z "$(command -v "$executable")" ]; then
     print_error_and_exit "Binary $executable not found. Is the Cargo install directory in path?"
 fi
 echo "$("$executable" --version) from $(command -v "$executable")"
+
+"$REPO_ROOT/completions.sh" --silent

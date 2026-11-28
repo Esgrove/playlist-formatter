@@ -16,10 +16,10 @@ It is a Rust CLI, `playfmt`, which supports:
 $ playfmt -h
 DJ playlist formatting utility
 
-Usage: playfmt [OPTIONS] <FILE> [OUTPUT]
+Usage: playfmt [OPTIONS] [FILE] [OUTPUT]
 
 Arguments:
-  <FILE>    Playlist file to process
+  [FILE]    Playlist file to process
   [OUTPUT]  Optional output path to save playlist to
 
 Options:
@@ -31,6 +31,8 @@ Options:
   -n, --numbered              Use numbered print formatting style
   -q, --quiet                 Don't print playlist
   -s, --save [<OUTPUT_FILE>]  Save formatted playlist to file
+  -c, --completion <SHELL>    Print the shell completion script, or install it with --install [possible values: bash, elvish, fish, powershell, zsh]
+  -I, --install               Install the shell completion script to the shell's completion directory
   -h, --help                  Print help (see more with '--help')
   -V, --version               Print version
 ```
@@ -58,6 +60,12 @@ Command line options take precedence over the config file.
 save_dir = "~/Music/Playlists"
 output_format = "csv"
 ```
+
+### Shell completions
+
+`playfmt --completion <SHELL>` prints the completion script for bash, elvish, fish, PowerShell, or zsh,
+and `--install` writes it to the completion directory of that shell instead.
+`./install.sh` and `./completions.sh` install the completions for the shells of the platform.
 
 ## Build
 

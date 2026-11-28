@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use clap::Parser;
+use clap_complete::Shell;
 use strum_macros::Display;
 
 use playlist_formatter::config::UserConfig;
@@ -20,7 +21,8 @@ use playlist_formatter::types::OutputFormat;
 )]
 pub struct Args {
     /// Playlist file to process
-    pub file: PathBuf,
+    #[arg(required_unless_present = "completion")]
+    pub file: Option<PathBuf>,
 
     /// Optional output path to save playlist to
     output: Option<String>,
@@ -63,6 +65,14 @@ pub struct Args {
     )]
     #[allow(clippy::option_option)]
     save: Option<Option<String>>,
+
+    /// Print the shell completion script, or install it with --install
+    #[arg(short = 'c', long, value_enum, value_name = "SHELL")]
+    pub completion: Option<Shell>,
+
+    /// Install the shell completion script to the shell's completion directory
+    #[arg(short = 'I', long, requires = "completion")]
+    pub install: bool,
 }
 
 /// Logging level
@@ -250,6 +260,24 @@ mod tests {
         };
         let config = CliConfig::from_args(parse(&["playlist.txt", "--type", "txt"]), user_config);
         assert_eq!(config.output_format, OutputFormat::Txt);
+    }
+
+    #[test]
+    fn completion_does_not_need_a_playlist_file() {
+        let args = parse(&["--completion", "zsh", "--install"]);
+        assert_eq!(args.completion, Some(Shell::Zsh));
+        assert!(args.install);
+        assert_eq!(args.file, None);
+    }
+
+    #[test]
+    fn playlist_file_is_required_without_completion() {
+        assert!(Args::try_parse_from(["playfmt", "--basic"]).is_err());
+    }
+
+    #[test]
+    fn install_requires_completion() {
+        assert!(Args::try_parse_from(["playfmt", "playlist.txt", "--install"]).is_err());
     }
 
     #[test]

@@ -1,6 +1,6 @@
 # Tasks of this repository for the cli-tools xtask runner.
 # Plain `xtask` runs the test group, `xtask coverage` writes an HTML coverage report,
-# and `xtask install` installs playfmt with cargo install.
+# and `xtask install` installs playfmt with cargo install and its shell completions.
 # The check, bump, and update groups and the rust-* tasks are the built-in Rust tasks of xtask.
 
 [settings]
@@ -19,8 +19,8 @@ help = "Run the tests with cargo-llvm-cov and write an HTML report to target/llv
 tasks = ["llvm-cov"]
 
 [groups.install]
-help = "Install playfmt to the Cargo bin directory"
-tasks = ["cargo-install"]
+help = "Install playfmt to the Cargo bin directory and install its shell completions"
+tasks = ["cargo-install", "shell-completions"]
 
 [tasks.cargo-fmt]
 label = "Rust formatting"
@@ -66,6 +66,11 @@ command = ["cargo", "llvm-cov", "nextest", "--locked", "--html"]
 label = "Install playfmt"
 locks = ["cargo-target"]
 command = ["cargo", "install", "--locked", "--path", "."]
+
+[tasks.shell-completions]
+label = "Shell completions"
+deps = ["cargo-install"]
+command = ["bash", "completions.sh", "--silent"]
 
 [rust_preset]
 commit_message = "build: bump version to {version}"
