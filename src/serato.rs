@@ -132,6 +132,7 @@ pub fn parse_serato_tracks_from_data(
         });
         initial_tracks.push(parse_track_from_row(row, start_time, end_time));
     }
+    fill_playtimes_from_next_start(&mut initial_tracks);
 
     // Remove consecutive duplicates
     let mut deduped_tracks: Vec<Track> = Vec::new();
@@ -227,6 +228,30 @@ fn resolve_playlist_name_and_date(
     };
     let date = playlist_date.or_else(|| utils::extract_datetime_from_name(&name));
     (name, date)
+}
+
+/// Fill in the play time of tracks that only have a start time
+/// with the time until the next track starts.
+///
+/// Older Serato exports have only the start time of each track.
+/// The last track has no following start time, so its play time stays unknown.
+fn fill_playtimes_from_next_start(tracks: &mut [Track]) {
+    let next_starts: Vec<Option<NaiveDateTime>> = tracks
+        .iter()
+        .skip(1)
+        .map(|track| track.start_time)
+        .chain(std::iter::once(None))
+        .collect();
+    for (track, next_start) in tracks.iter_mut().zip(next_starts) {
+        if track.play_time.is_some() || track.end_time.is_some() {
+            continue;
+        }
+        if let (Some(start), Some(next)) = (track.start_time, next_start)
+            && next > start
+        {
+            track.play_time = Some(next - start);
+        }
+    }
 }
 
 /// Parse a time of day such as "16.04.53 EEST" from the given column of a Serato row.

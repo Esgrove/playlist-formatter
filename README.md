@@ -57,4 +57,3 @@ cargo update
 ## TODO
 
 - Add unit tests
-- Fix playtime calculations

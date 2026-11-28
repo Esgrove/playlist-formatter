@@ -425,3 +425,32 @@ fn pretty_playlist_without_playtimes_has_no_trailing_whitespace() -> anyhow::Res
     }
     Ok(())
 }
+
+/// Parse a play time such as "0:07:06" from the legacy formatted CSV.
+fn parse_legacy_playtime(value: &str) -> TimeDelta {
+    let time = NaiveTime::parse_from_str(value, "%H:%M:%S").unwrap();
+    time - NaiveTime::MIN
+}
+
+#[test]
+fn serato_csv_with_only_start_times_uses_the_next_start_time() -> anyhow::Result<()> {
+    let playlist = Playlist::new(&TEST_FILES_DIR.join("serato 13.12.2018.csv"))?;
+    assert_eq!(playlist.name, "Basso 13.12.2018");
+    assert_eq!(playlist.tracks.len(), 24);
+
+    // The legacy formatted CSV of the same set has the play time in its fifth column
+    let mut reader = csv::Reader::from_path(TEST_FILES_DIR.join("formatted.csv"))?;
+    let expected: Vec<TimeDelta> = reader
+        .records()
+        .map(|record| parse_legacy_playtime(&record.unwrap()[4]))
+        .collect();
+    assert_eq!(expected.len(), playlist.tracks.len());
+
+    // The last track has no following start time, so its play time is unknown
+    let (last, tracks) = playlist.tracks.split_last().unwrap();
+    for (track, playtime) in tracks.iter().zip(&expected) {
+        assert_eq!(track.play_time, Some(*playtime), "{track}");
+    }
+    assert_eq!(last.play_time, None);
+    Ok(())
+}
