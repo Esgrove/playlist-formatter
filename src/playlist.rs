@@ -408,32 +408,32 @@ impl Playlist {
         sheet.write_string_with_format(0, 4, "Start Time", &header_format)?;
         sheet.write_string_with_format(0, 5, "End Time", &header_format)?;
 
-        let duration_format = Format::new().set_align(FormatAlign::Right).set_num_format("h:mm:ss");
+        // Excel shows the numbers as durations and timestamps with these formats,
+        // so the values can be summed and sorted in the spreadsheet
+        let duration_format = Format::new().set_align(FormatAlign::Right).set_num_format("[h]:mm:ss");
+        let datetime_format = Format::new().set_num_format("yyyy.mm.dd hh:mm:ss");
 
         // Write tracks
         for (i, track) in self.tracks.iter().enumerate() {
             let row = RowNum::try_from(i + 1)?;
-            let duration = track.play_time.map_or(String::new(), utils::formatted_duration);
-            let start_time = track
-                .start_time
-                .map_or(String::new(), |t| t.format(formatted::DATETIME_FORMAT).to_string());
-            let end_time = track
-                .end_time
-                .map_or(String::new(), |t| t.format(formatted::DATETIME_FORMAT).to_string());
-
             sheet.write_string(row, 0, &track.artist)?;
             sheet.write_string(row, 1, "-")?;
             sheet.write_string(row, 2, &track.title)?;
-            sheet.write_string_with_format(row, 3, &duration, &duration_format)?;
-            sheet.write_string(row, 4, &start_time)?;
-            sheet.write_string(row, 5, &end_time)?;
+            if let Some(play_time) = track.play_time {
+                sheet.write_number_with_format(row, 3, utils::excel_duration(play_time), &duration_format)?;
+            }
+            if let Some(start_time) = track.start_time {
+                sheet.write_datetime_with_format(row, 4, start_time, &datetime_format)?;
+            }
+            if let Some(end_time) = track.end_time {
+                sheet.write_datetime_with_format(row, 5, end_time, &datetime_format)?;
+            }
         }
 
         // Add total TimeDelta at the end
-        if let Some(t) = self.total_duration {
+        if let Some(total) = self.total_duration {
             let total_row = RowNum::try_from(self.tracks.len() + 1)?;
-            let formatted_duration = utils::formatted_duration(t);
-            sheet.write_string_with_format(total_row, 3, &formatted_duration, &duration_format)?;
+            sheet.write_number_with_format(total_row, 3, utils::excel_duration(total), &duration_format)?;
         }
 
         sheet.autofit();

@@ -15,6 +15,9 @@ use strum::IntoEnumIterator;
 use super::track::Track;
 use super::types::FileFormat;
 
+/// Number of seconds in a day, the unit of Excel time values.
+const SECONDS_PER_DAY: f64 = 86_400.0;
+
 /// Maximum length of an Excel worksheet name in characters.
 const MAX_SHEET_NAME_LENGTH: usize = 31;
 
@@ -123,6 +126,16 @@ pub fn parse_duration(value: &str) -> Option<TimeDelta> {
         .checked_add(&TimeDelta::try_minutes(minutes)?)?
         .checked_add(&TimeDelta::try_seconds(seconds)?)?;
     Some(duration)
+}
+
+/// Convert a duration to an Excel time value, which counts days, so one hour is 1/24.
+#[must_use]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "play times are far below the 2^52 seconds where f64 loses precision"
+)]
+pub fn excel_duration(duration: TimeDelta) -> f64 {
+    duration.num_seconds() as f64 / SECONDS_PER_DAY
 }
 
 pub fn extract_datetime_from_name(input: &str) -> Option<NaiveDateTime> {
@@ -313,5 +326,13 @@ mod tests {
             let duration = TimeDelta::try_seconds(seconds).unwrap();
             assert_eq!(parse_duration(&formatted_duration(duration)), Some(duration));
         }
+    }
+
+    #[test]
+    fn test_excel_duration() {
+        assert!((excel_duration(TimeDelta::try_hours(24).unwrap()) - 1.0).abs() < f64::EPSILON);
+        assert!((excel_duration(TimeDelta::try_hours(6).unwrap()) - 0.25).abs() < f64::EPSILON);
+        assert!((excel_duration(TimeDelta::try_seconds(426).unwrap()) - 426.0 / 86_400.0).abs() < f64::EPSILON);
+        assert!(excel_duration(TimeDelta::zero()).abs() < f64::EPSILON);
     }
 }
