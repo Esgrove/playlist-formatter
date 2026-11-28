@@ -1,7 +1,7 @@
 ---
 name: code-review
 description: Review playlist-formatter correctness, safety, architecture, and tests, optionally limited to a subproject.
-argument-hint: "[all|rust|python] [changes|base=<ref>] [focus]"
+argument-hint: "[all|rust] [changes|base=<ref>] [focus]"
 ---
 
 # Review the project
@@ -21,14 +21,12 @@ Accept these scope selectors, case-insensitively:
 - `all`, or no selector: the entire repository.
 - `rust`: the maintained `playfmt` CLI and library in `src/`, the integration tests and fixtures in `tests/`,
   `Cargo.toml`, `Cargo.lock`, and the shell scripts.
-- `python`: the legacy PyQt6 GUI and CLI in `PlaylistFormatter/`, `playlist_tool.py`, `playlist_tool.bat`,
-  `pyproject.toml`, and `uv.lock`.
 
 Shared support is in scope only where it affects the selected area.
 Read callers, consumers, and counterpart implementations as needed to establish behavior,
 but do not turn a limited review into an unrelated audit of the rest of the repository.
 Exclude generated files, vendored code, and build outputs from routine review,
-such as `target/` and the screenshots.
+such as `target/`.
 Review generator configuration and dependency manifests when relevant.
 
 An explicit file or directory further narrows the selected scope.
@@ -44,8 +42,7 @@ Do not interpolate arbitrary command arguments into shell commands.
 
 1. Read root `AGENTS.md`, `README.md`, and record `git status --short`.
 2. Read the READMEs, nested `AGENTS.md` files, and rules for the selected scopes:
-   - The `README.md` section for the selected version, `pyproject.toml` for Python,
-     and `.pre-commit-config.yaml`.
+   - `README.md` and `.pre-commit-config.yaml`.
    - Applicable `.agents/rules/` files (`code-organization.md`, `comments.md`).
 3. When a skill exists for a framework or domain in the selected scope, load it before judging that code.
 
@@ -81,8 +78,6 @@ Do not invoke specialized Bugbot or security-review agents unless the user expli
 - **Output files**: TXT, CSV, and XLSX writing, output paths, and overwriting only with `--force`.
 - **CLI arguments**: clap option conflicts and defaults, log levels, and the README usage kept in sync.
 - **Error handling**: no `unwrap` in non-test code, and errors with enough context to find the bad input.
-- **Python app**: the GUI and CLI share `PlaylistFormatter/PlaylistFormatter.py`,
-  so a parsing fix there affects both.
 - **Architecture and guideline violations**:
   report violations when they create a concrete maintenance, safety, or dependency problem.
   Keep cosmetic preferences and broad speculative refactors out of the defect list.

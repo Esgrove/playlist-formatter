@@ -23,8 +23,6 @@ If the arguments line still shows a literal `$ARGUMENTS` placeholder, use the te
 
 - Plan for the full scope the user asked for.
   Do not infer a narrower scope from the open file, the current directory, or the most recent discussion.
-- The Rust CLI is the maintained version.
-  Change the legacy Python app only when the request names it.
 - Read the agent instructions of every touched project before planning its changes:
   root `AGENTS.md`.
 
@@ -33,7 +31,7 @@ If the arguments line still shows a literal `$ARGUMENTS` placeholder, use the te
 - Structure each subitem or task as one or more logical, self-contained commits.
 - Follow `.agents/rules/commit-messages.md` and `.agents/commands/commit.md` for commit splitting and message format.
 - Use the area prefix when appropriate,
-  such as `cli:`, `serato:`, `rekordbox:`, `python:`, `docs:`, `ci:`, and `build:`,
+  such as `cli:`, `serato:`, `rekordbox:`, `docs:`, `ci:`, and `build:`,
   and never use `feat:` or `chore:`.
 - Include a concise commit body explaining what changed and why.
 - Stage with explicit paths, and do not amend existing commits or push changes unless explicitly asked.

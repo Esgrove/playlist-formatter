@@ -1,7 +1,7 @@
 ---
 name: all-checks
 description: Run the complete applicable playlist-formatter verification suite, fix issues, and report remaining coverage gaps.
-argument-hint: "[all|rust|python] [check-only] [additional instructions]"
+argument-hint: "[all|rust] [check-only] [additional instructions]"
 ---
 
 # Run all checks
@@ -23,15 +23,13 @@ Accept these scope selectors, case-insensitively:
 - `all`, or no scope: the whole repository.
 - `rust`: the maintained `playfmt` CLI and library in `src/`, the integration tests and fixtures in `tests/`,
   `Cargo.toml`, `Cargo.lock`, and the shell scripts.
-- `python`: the legacy PyQt6 GUI and CLI in `PlaylistFormatter/`, `playlist_tool.py`, `playlist_tool.bat`,
-  `pyproject.toml`, and `uv.lock`.
 
 Read root `AGENTS.md`, `README.md`, `build.sh`, `install.sh`, `common.sh`, `.github/workflows/rust.yml`,
 and the pre-commit configuration before running commands.
 The current scripts are authoritative if this checklist becomes stale.
 
 1. Record `git status --short`, the host OS and architecture, and the available toolchain versions
-   (`cargo`, `rustc`, `python3`, `uv`, and `prek`).
+   (`cargo`, `rustc`, and `prek`).
    Preserve existing work.
    Do not stage, commit, or run destructive Git commands.
    Do not clean build directories unless a check requires it.
@@ -55,7 +53,6 @@ Run from the repository root, scoped to the selected area:
 - **Rust formatting**: `cargo fmt --check` (or `cargo fmt` when fixing).
 - **Shell scripts**: `prek run shellcheck --all-files`, and `prek run shfmt --all-files` when fixing
   (`shfmt -d` on the `*.sh` files in `check-only` mode).
-- **Python formatting**: `uv run --locked ruff format --check` (or `uv run --locked ruff format` when fixing).
 - Keep semantic line breaks in touched Markdown, and check `.agents/commands/` and `.agents/rules/` as well.
 - Do not use autofixing pre-commit hooks in `check-only` mode.
   In fix mode, run `prek run --all-files` as a final check and review any hook edits before finishing.
@@ -70,17 +67,6 @@ Run from the repository root, scoped to the selected area:
 
 CI runs the build and tests on Linux, macOS, and Windows.
 Report the platforms that were not checked locally as unavailable.
-
-## Python app
-
-The legacy Python app uses uv (`pyproject.toml` and `uv.lock`) and has no automated tests.
-Ruff and ty are configured in `pyproject.toml` and installed in the `dev` dependency group.
-
-1. `uv run --locked ruff format --check` (or `uv run --locked ruff format` when fixing).
-2. `uv run --locked ruff check` (add `--fix` when fixing).
-3. `uv run --locked ty check`.
-
-Report these as blocked when uv is not installed.
 
 ## Completion and reporting
 

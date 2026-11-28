@@ -17,13 +17,12 @@ A named dependency without a version selects its latest release.
 
 - Rust: `[dependencies]` in `Cargo.toml` and `Cargo.lock`.
   `strum` and `strum_macros` move together.
-- Python: `[project.dependencies]` and `[dependency-groups]` in `pyproject.toml`, and `uv.lock`.
 - Pre-commit hooks: the `rev` pins in `.pre-commit-config.yaml`.
 
 ## Find the releases
 
 1. Read the current versions from the manifests.
-2. List the available releases, for example with `cargo outdated`, `cargo search`, `uv tree --outdated`,
+2. List the available releases, for example with `cargo outdated`, `cargo search`,
    `gh release list -R <owner>/<repo>`, or the package registry.
    Stop and report if nothing newer than the current versions exists.
 3. For each dependency with a major or otherwise breaking update, and for any named dependency,
@@ -39,8 +38,7 @@ A named dependency without a version selects its latest release.
    (`-i` is `--incompatible`, which also takes semver-breaking releases).
    Requires `cargo-edit` (`cargo install --locked cargo-edit`).
 3. Run `cargo update` to refresh `Cargo.lock`.
-4. For Python, run `uv lock --upgrade` (or `uv add <package>==<version>` for a named release).
-5. For the hooks, run `prek auto-update`.
+4. For the hooks, run `prek auto-update`.
 
 Summarize the results for the user:
 list every dependency that changed version, and flag any major bump for review.
@@ -48,7 +46,7 @@ list every dependency that changed version, and flag any major bump for review.
 ## Adapt the code
 
 1. Build everything the update touches
-   (`cargo build --locked --all-targets`, and `uv sync --locked` for the Python app).
+   (`cargo build --locked --all-targets`).
    Fix each compile error at its cause, following the migration advice in the release notes.
 2. Search the code for every API that the notes list as changed, removed, or renamed,
    because not every break is a compile error.

@@ -1,12 +1,10 @@
 ---
 description: Commenting and documentation conventions for playlist-formatter sources, scripts, and docs
 trigger: glob
-globs: src/**, tests/**, PlaylistFormatter/**, playlist_tool.py, *.sh, *.md
+globs: src/**, tests/**, *.sh, *.md
 paths:
   - "src/**"
   - "tests/**"
-  - "PlaylistFormatter/**"
-  - "playlist_tool.py"
   - "*.sh"
   - "*.md"
 alwaysApply: false
@@ -57,8 +55,7 @@ its comments describe what the migration does and why each step exists, not the 
   Give functions a docstring unless the name and signature say everything.
 - Add an `# Errors` section to every fallible public Rust function, and `# Panics` where a public function can panic.
 - Put documentation on the definition, not on a re-export or forward declaration.
-- Give Python modules, classes, and public functions docstrings.
-- Keep `README.md` current for both versions, their supported formats, and build commands.
+- Keep `README.md` current for the supported formats and build commands.
 
 ## Struct field and enum variant docstrings
 
@@ -70,8 +67,7 @@ its comments describe what the migration does and why each step exists, not the 
 
 ## Script headers and shell function doc comments
 
-Start every Python script and shell script with a short top-level comment explaining what it does
-(a module docstring in Python, or a `#` comment near the top of a shell script).
+Start every shell script with a short `#` comment near the top explaining what it does.
 
 Put a brief doc comment immediately above every shell function.
 Explain its purpose and any non-obvious inputs or side effects.

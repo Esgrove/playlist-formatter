@@ -1,19 +1,17 @@
 ---
 description: Code organization, module boundaries, and file structure for playlist-formatter
 trigger: glob
-globs: src/**, tests/**, PlaylistFormatter/**, playlist_tool.py, *.sh
+globs: src/**, tests/**, *.sh
 paths:
   - "src/**"
   - "tests/**"
-  - "PlaylistFormatter/**"
-  - "playlist_tool.py"
   - "*.sh"
 alwaysApply: false
 ---
 
 # Code organization
 
-These rules apply to first-party Rust and Python sources and shell scripts in playlist-formatter.
+These rules apply to first-party Rust sources and shell scripts in playlist-formatter.
 
 ## Project and module boundaries
 
@@ -24,7 +22,6 @@ These rules apply to first-party Rust and Python sources and shell scripts in pl
 - The `playfmt` binary is `src/main.rs` with its arguments in `src/cli.rs`.
   Keep it focused on arguments, logging, and calling the library.
   Reusable helpers belong in the library, never inside the binary.
-- The legacy Python app lives in `PlaylistFormatter/`, started by `playlist_tool.py`.
 
 ## Rust declaration order and modules
 
@@ -66,12 +63,6 @@ Declaration sorting is subordinate to correctness and lifetime or initialization
 - Keep the code clean under clippy `pedantic` and `nursery`. `unsafe_code` is forbidden.
 - Give every `#[allow]` or `#[expect]` a `reason = "..."` and prefer `#[expect]` for intentional exceptions.
 - Use `clap` derive macros, and give every CLI option both a short and a long form.
-
-## Python
-
-- Python 3.11 or newer, with dependencies managed by uv in `pyproject.toml` and `uv.lock`.
-- Format and lint with ruff and type-check with ty, using the settings in `pyproject.toml`.
-- Keep the GUI (`PlaylistGui.py`) and CLI (`PlaylistCli.py`) thin over `PlaylistFormatter.py`.
 
 ## Tests
 

@@ -1,7 +1,7 @@
 ---
 name: guidelines-review
 description: Apply a lightweight, behavior-preserving cleanup against the project's existing organization and style rules.
-argument-hint: "[all|rust|python] [changes|path] [check-only]"
+argument-hint: "[all|rust] [changes|path] [check-only]"
 ---
 
 # Review and apply project guidelines
@@ -21,8 +21,6 @@ Accept these scope selectors, case-insensitively:
 - `all`, or no scope: all first-party code and configuration in the repository.
 - `rust`: the maintained `playfmt` CLI and library in `src/`, the integration tests and fixtures in `tests/`,
   `Cargo.toml`, `Cargo.lock`, and the shell scripts.
-- `python`: the legacy PyQt6 GUI and CLI in `PlaylistFormatter/`, `playlist_tool.py`, `playlist_tool.bat`,
-  `pyproject.toml`, and `uv.lock`.
 
 An explicit file or directory narrows that scope.
 `changes` limits cleanup to staged, unstaged, and non-ignored untracked changes relative to `HEAD`,
@@ -70,7 +68,6 @@ Do not stage, commit, clean build directories, or run destructive Git commands.
 - Use `anyhow` for errors, `clap` derive macros for arguments, `log` with `env_logger` for logging,
   and `colored` for terminal output.
 - Give every `#[allow]` or `#[expect]` a `reason = "..."` and prefer `#[expect]` for intentional exceptions.
-- Python follows the ruff settings in `pyproject.toml` (120 columns, ruff import sorting).
 - Use descriptive full names instead of abbreviations or single-character variables, and avoid banner comments.
 - Check module docs, public item docstrings and `# Errors` sections, consistent struct-field and enum-variant docstrings,
   script header comments, shell function doc comments,
@@ -106,7 +103,6 @@ A lightweight review is not an exemption from it.
 
 - **Rust edits**: `cargo fmt` (or `cargo fmt --check`), `cargo clippy --all-targets -- -Dwarnings`,
   and `cargo test`.
-- **Python edits**: `prek run --files <paths>`, which runs ruff, ty, and the AST check.
 - **Shell edits**: `prek run --files <paths>`, which runs shfmt and `shellcheck -x`.
 - Escalate to the deeper checks in `.agents/commands/all-checks.md` if a change affects public APIs,
   persistence formats, concurrency, or security (such a change is no longer merely cosmetic).
