@@ -36,7 +36,7 @@ locks = ["cargo-target"]
 command = ["cargo", "clippy", "--locked", "--all-targets", "--", "-Dwarnings"]
 
 [tasks.cargo-nextest]
-label = "Unit and integration tests"
+label = "Unit, integration, CLI, and property tests"
 priority = 3
 locks = ["cargo-target"]
 require_commands = [

@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eo pipefail
 
-# Run every check and test: formatting, clippy, the unit, integration, and doc tests,
+# Run every check and test: formatting, clippy, the unit, integration, CLI, property, and doc tests,
 # through the xtask test group when the cli-tools xtask runner is installed,
 # and otherwise one after another with cargo.
 
@@ -19,6 +19,9 @@ using cargo nextest for the tests when it is installed.
 OPTIONS: All options are optional
     -h | --help
         Display these instructions.
+
+    -c | --cases <COUNT>
+        Number of cases for each property test, exported as PROPTEST_CASES. Defaults to the proptest default of 256.
 
     -C | --coverage
         Also write an HTML coverage report with cargo-llvm-cov to target/llvm-cov/html.
@@ -41,6 +44,11 @@ parse_args() {
             -h | --help)
                 echo "$USAGE"
                 exit 0
+                ;;
+            -c | --cases)
+                [[ "${2:-}" =~ ^[0-9]+$ ]] || print_usage_and_exit "$1 needs a whole number of cases"
+                export PROPTEST_CASES="$2"
+                shift
                 ;;
             -C | --coverage)
                 COVERAGE=true
