@@ -495,3 +495,71 @@ fn formatted_csv_round_trip() -> anyhow::Result<()> {
     assert_eq!(formatted.total_duration, original.total_duration);
     Ok(())
 }
+
+#[test]
+fn serato_csv_with_overlapping_tracks() -> anyhow::Result<()> {
+    let path = TEST_FILES_DIR.join("serato 8.3.2024.csv");
+    let playlist = Playlist::new(&path)?;
+    assert_eq!(playlist.name, "SUBRHYTHM 8.3.2024");
+    assert_eq!(playlist.playlist_type, PlaylistType::Serato);
+    assert_eq!(
+        playlist.date,
+        Some(NaiveDateTime::new(
+            NaiveDate::from_ymd_opt(2024, 3, 8).unwrap(),
+            NaiveTime::from_hms_opt(18, 38, 31).unwrap()
+        ))
+    );
+
+    // The track rows have their own play times, except the last track that was still playing
+    let mut reader = csv::Reader::from_path(&path)?;
+    let track_rows: Vec<csv::StringRecord> = reader.records().skip(1).map(Result::unwrap).collect();
+    let play_times: Vec<TimeDelta> = track_rows
+        .iter()
+        .filter(|record| !record[4].is_empty())
+        .map(|record| parse_legacy_playtime(&record[4]))
+        .collect();
+    assert_eq!(playlist.tracks.len(), track_rows.len());
+    assert_eq!(play_times.len(), track_rows.len() - 1);
+    assert_eq!(playlist.tracks.last().unwrap().play_time, None);
+    assert_eq!(playlist.total_duration, Some(play_times.iter().copied().sum()));
+    Ok(())
+}
+
+#[test]
+fn output_file_path_keeps_a_supported_extension() {
+    let playlist = serato_csv_playlist();
+    let path = playlist.get_output_file_path(Some("out/playlist.csv".to_string()), false, &OutputFormat::Xlsx);
+    assert_eq!(path, PathBuf::from("out/playlist.csv"));
+}
+
+#[test]
+fn output_file_path_adds_the_output_format_extension() {
+    let playlist = serato_csv_playlist();
+    let path = playlist.get_output_file_path(Some("playlist".to_string()), false, &OutputFormat::Txt);
+    assert_eq!(path, PathBuf::from("playlist.txt"));
+
+    // A date in the name is not an extension
+    let path = playlist.get_output_file_path(Some("Mix 30.3.2023".to_string()), false, &OutputFormat::Xlsx);
+    assert_eq!(path, PathBuf::from("Mix 30.3.2023.xlsx"));
+}
+
+#[test]
+fn output_file_path_defaults_to_the_playlist_name() {
+    let playlist = serato_csv_playlist();
+    let default_path = playlist.get_output_file_path(None, false, &OutputFormat::Xlsx);
+    assert_eq!(
+        default_path.file_name().and_then(|name| name.to_str()),
+        Some("Serato 30.3.2023.xlsx")
+    );
+    let blank_path = playlist.get_output_file_path(Some("  ".to_string()), false, &OutputFormat::Xlsx);
+    assert_eq!(blank_path, default_path);
+}
+
+#[test]
+fn output_file_path_in_the_default_directory() {
+    let playlist = serato_csv_playlist();
+    let default_path = playlist.get_output_file_path(None, false, &OutputFormat::Csv);
+    let path = playlist.get_output_file_path(Some("some/dir/mix.csv".to_string()), true, &OutputFormat::Csv);
+    assert_eq!(path.parent(), default_path.parent());
+    assert_eq!(path.file_name().and_then(|name| name.to_str()), Some("mix.csv"));
+}

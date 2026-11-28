@@ -335,4 +335,19 @@ mod tests {
         assert!((excel_duration(TimeDelta::try_seconds(426).unwrap()) - 426.0 / 86_400.0).abs() < f64::EPSILON);
         assert!(excel_duration(TimeDelta::zero()).abs() < f64::EPSILON);
     }
+
+    #[test]
+    fn test_extract_datetime_from_name() {
+        let midnight = |year, month, day| NaiveDate::from_ymd_opt(year, month, day).unwrap().and_hms_opt(0, 0, 0);
+        assert_eq!(extract_datetime_from_name("Basso 13.12.2018"), midnight(2018, 12, 13));
+        assert_eq!(extract_datetime_from_name("SUBRHYTHM 8.3.2024"), midnight(2024, 3, 8));
+        assert_eq!(
+            extract_datetime_from_name("rekordbox-2020.12.20"),
+            midnight(2020, 12, 20)
+        );
+        assert_eq!(extract_datetime_from_name("Linko 2018.04.07 #2"), midnight(2018, 4, 7));
+        assert_eq!(extract_datetime_from_name("32.13.2020"), None);
+        assert_eq!(extract_datetime_from_name("rekordbox"), None);
+        assert_eq!(extract_datetime_from_name(""), None);
+    }
 }
