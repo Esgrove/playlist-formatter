@@ -35,6 +35,21 @@ pub struct Playlist {
     pub max_playtime_length: usize,
 }
 
+/// Options for saving a playlist to a file.
+#[derive(Debug, Clone, Default)]
+pub struct SaveOptions {
+    /// Output file name or path. An empty value uses the playlist name in the default directory.
+    pub path: Option<String>,
+    /// Default directory for the output file, used instead of the Dropbox or input file directory.
+    pub save_dir: Option<PathBuf>,
+    /// Put the output file in the default directory even when the path has a directory.
+    pub use_default_dir: bool,
+    /// Overwrite an existing output file.
+    pub overwrite: bool,
+    /// Output format to use when the path has no supported extension.
+    pub format: OutputFormat,
+}
+
 impl Playlist {
     /// Initialize playlist from given filepath
     pub fn new(file: &Path) -> Result<Self> {
@@ -258,15 +273,13 @@ impl Playlist {
     }
 
     /// Get output file path.
-    pub fn get_output_file_path(
-        &self,
-        filepath: Option<String>,
-        use_default_dir: bool,
-        output_format: &OutputFormat,
-    ) -> PathBuf {
-        let default_save_dir = self.default_save_dir();
+    #[must_use]
+    pub fn get_output_file_path(&self, options: &SaveOptions) -> PathBuf {
+        let default_save_dir = self.default_save_dir(options.save_dir.as_deref());
 
-        let potential_path: Option<PathBuf> = filepath
+        let potential_path: Option<PathBuf> = options
+            .path
+            .as_ref()
             .map(|value| value.trim().to_string())
             .filter(|trimmed| !trimmed.is_empty())
             .map(PathBuf::from);
@@ -274,7 +287,7 @@ impl Playlist {
         let output_path = potential_path.map_or_else(
             || default_save_dir.join(utils::sanitize_file_name(&self.name)),
             |path| {
-                if use_default_dir {
+                if options.use_default_dir {
                     path.file_name()
                         .map(|filename| default_save_dir.join(filename))
                         .unwrap_or(path)
@@ -291,22 +304,16 @@ impl Playlist {
         {
             output_path
         } else {
-            utils::append_extension_to_path(output_path, output_format.to_extension())
+            utils::append_extension_to_path(output_path, options.format.to_extension())
         }
     }
 
     /// Write playlist to given file.
-    pub fn save_to_file(
-        &self,
-        filepath: Option<String>,
-        overwrite_existing: bool,
-        use_default_dir: bool,
-        output_format: &OutputFormat,
-    ) -> Result<()> {
-        let path = self.get_output_file_path(filepath, use_default_dir, output_format);
+    pub fn save_to_file(&self, options: &SaveOptions) -> Result<()> {
+        let path = self.get_output_file_path(options);
         log::info!("Saving to: {}", path.display());
         if path.is_file() {
-            if !overwrite_existing {
+            if !options.overwrite {
                 anyhow::bail!(
                     "Output file already exists: {}. Use the --force option to overwrite it",
                     path.display()
@@ -332,10 +339,14 @@ impl Playlist {
 
     /// Return default save directory for the playlist output file.
     ///
-    /// This will first try to use the Dropbox playlist directory if it exists on disk.
-    /// After that, it will try the get the directory of the input file.
+    /// This uses the given save directory when there is one,
+    /// then the Dropbox playlist directory if it exists on disk,
+    /// and then the directory of the input file.
     /// Otherwise, returns an empty path so the file will go to the current working directory.
-    fn default_save_dir(&self) -> PathBuf {
+    fn default_save_dir(&self, save_dir: Option<&Path>) -> PathBuf {
+        if let Some(directory) = save_dir {
+            return directory.to_path_buf();
+        }
         utils::dropbox_save_dir().unwrap_or_else(|| {
             dunce::canonicalize(&self.file).map_or_else(
                 |error| {

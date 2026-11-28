@@ -9,7 +9,7 @@ use log::LevelFilter;
 
 use crate::cli::{Args, CliConfig, FormattingStyle, Level};
 
-use playlist_formatter::playlist::Playlist;
+use playlist_formatter::playlist::{Playlist, SaveOptions};
 
 fn main() -> Result<()> {
     let args = Args::parse();
@@ -29,7 +29,13 @@ fn main() -> Result<()> {
         }
     }
     if config.save {
-        playlist.save_to_file(config.output_path, config.force, config.default, &config.output_format)?;
+        playlist.save_to_file(&SaveOptions {
+            path: config.output_path,
+            save_dir: None,
+            use_default_dir: config.default,
+            overwrite: config.force,
+            format: config.output_format,
+        })?;
     }
 
     Ok(())

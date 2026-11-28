@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime, TimeDelta};
 
-use playlist_formatter::playlist::Playlist;
+use playlist_formatter::playlist::{Playlist, SaveOptions};
 use playlist_formatter::types::{FileFormat, OutputFormat, PlaylistType};
 
 /// Path to the `tests/files` directory.
@@ -385,7 +385,11 @@ fn xlsx_with_a_long_playlist_name_and_invalid_sheet_characters() -> anyhow::Resu
     let mut playlist = serato_csv_playlist();
     playlist.name = "Saturday Night [Live] at The Club: Part 1/2?".to_string();
     let output = directory.path().join("playlist.xlsx");
-    playlist.save_to_file(Some(output.display().to_string()), false, false, &OutputFormat::Xlsx)?;
+    playlist.save_to_file(&SaveOptions {
+        path: Some(output.display().to_string()),
+        format: OutputFormat::Xlsx,
+        ..SaveOptions::default()
+    })?;
     assert!(output.is_file());
     Ok(())
 }
@@ -394,7 +398,10 @@ fn xlsx_with_a_long_playlist_name_and_invalid_sheet_characters() -> anyhow::Resu
 fn default_output_file_name_replaces_path_separators() {
     let mut playlist = serato_csv_playlist();
     playlist.name = "Part 1/2".to_string();
-    let path = playlist.get_output_file_path(None, false, &OutputFormat::Csv);
+    let path = playlist.get_output_file_path(&SaveOptions {
+        format: OutputFormat::Csv,
+        ..SaveOptions::default()
+    });
     assert_eq!(path.file_name().and_then(|name| name.to_str()), Some("Part 1-2.csv"));
 }
 
@@ -405,7 +412,11 @@ fn overwrite_without_force_explains_the_option() -> anyhow::Result<()> {
     std::fs::write(&output, "existing")?;
     let playlist = serato_csv_playlist();
     let error = playlist
-        .save_to_file(Some(output.display().to_string()), false, false, &OutputFormat::Txt)
+        .save_to_file(&SaveOptions {
+            path: Some(output.display().to_string()),
+            format: OutputFormat::Txt,
+            ..SaveOptions::default()
+        })
         .unwrap_err();
     let message = error.to_string();
     assert!(message.contains("already exists"), "{message}");
@@ -475,7 +486,11 @@ fn formatted_csv_round_trip() -> anyhow::Result<()> {
     let directory = tempfile::tempdir()?;
     let original = serato_csv_playlist();
     let output = directory.path().join("Serato 30.3.2023.csv");
-    original.save_to_file(Some(output.display().to_string()), false, false, &OutputFormat::Csv)?;
+    original.save_to_file(&SaveOptions {
+        path: Some(output.display().to_string()),
+        format: OutputFormat::Csv,
+        ..SaveOptions::default()
+    })?;
 
     let formatted = Playlist::new(&output)?;
     assert_eq!(formatted.playlist_type, PlaylistType::Formatted);
@@ -528,38 +543,84 @@ fn serato_csv_with_overlapping_tracks() -> anyhow::Result<()> {
 #[test]
 fn output_file_path_keeps_a_supported_extension() {
     let playlist = serato_csv_playlist();
-    let path = playlist.get_output_file_path(Some("out/playlist.csv".to_string()), false, &OutputFormat::Xlsx);
+    let path = playlist.get_output_file_path(&SaveOptions {
+        path: Some("out/playlist.csv".to_string()),
+        format: OutputFormat::Xlsx,
+        ..SaveOptions::default()
+    });
     assert_eq!(path, PathBuf::from("out/playlist.csv"));
 }
 
 #[test]
 fn output_file_path_adds_the_output_format_extension() {
     let playlist = serato_csv_playlist();
-    let path = playlist.get_output_file_path(Some("playlist".to_string()), false, &OutputFormat::Txt);
+    let path = playlist.get_output_file_path(&SaveOptions {
+        path: Some("playlist".to_string()),
+        format: OutputFormat::Txt,
+        ..SaveOptions::default()
+    });
     assert_eq!(path, PathBuf::from("playlist.txt"));
 
     // A date in the name is not an extension
-    let path = playlist.get_output_file_path(Some("Mix 30.3.2023".to_string()), false, &OutputFormat::Xlsx);
+    let path = playlist.get_output_file_path(&SaveOptions {
+        path: Some("Mix 30.3.2023".to_string()),
+        format: OutputFormat::Xlsx,
+        ..SaveOptions::default()
+    });
     assert_eq!(path, PathBuf::from("Mix 30.3.2023.xlsx"));
 }
 
 #[test]
 fn output_file_path_defaults_to_the_playlist_name() {
     let playlist = serato_csv_playlist();
-    let default_path = playlist.get_output_file_path(None, false, &OutputFormat::Xlsx);
+    let default_path = playlist.get_output_file_path(&SaveOptions {
+        format: OutputFormat::Xlsx,
+        ..SaveOptions::default()
+    });
     assert_eq!(
         default_path.file_name().and_then(|name| name.to_str()),
         Some("Serato 30.3.2023.xlsx")
     );
-    let blank_path = playlist.get_output_file_path(Some("  ".to_string()), false, &OutputFormat::Xlsx);
+    let blank_path = playlist.get_output_file_path(&SaveOptions {
+        path: Some("  ".to_string()),
+        format: OutputFormat::Xlsx,
+        ..SaveOptions::default()
+    });
     assert_eq!(blank_path, default_path);
 }
 
 #[test]
 fn output_file_path_in_the_default_directory() {
     let playlist = serato_csv_playlist();
-    let default_path = playlist.get_output_file_path(None, false, &OutputFormat::Csv);
-    let path = playlist.get_output_file_path(Some("some/dir/mix.csv".to_string()), true, &OutputFormat::Csv);
+    let default_path = playlist.get_output_file_path(&SaveOptions {
+        format: OutputFormat::Csv,
+        ..SaveOptions::default()
+    });
+    let path = playlist.get_output_file_path(&SaveOptions {
+        path: Some("some/dir/mix.csv".to_string()),
+        use_default_dir: true,
+        format: OutputFormat::Csv,
+        ..SaveOptions::default()
+    });
     assert_eq!(path.parent(), default_path.parent());
     assert_eq!(path.file_name().and_then(|name| name.to_str()), Some("mix.csv"));
+}
+
+#[test]
+fn output_file_path_in_the_given_save_directory() {
+    let playlist = serato_csv_playlist();
+    let save_dir = PathBuf::from("configured/playlists");
+    let path = playlist.get_output_file_path(&SaveOptions {
+        save_dir: Some(save_dir.clone()),
+        ..SaveOptions::default()
+    });
+    assert_eq!(path, save_dir.join("Serato 30.3.2023.xlsx"));
+
+    let path = playlist.get_output_file_path(&SaveOptions {
+        path: Some("other/dir/mix.txt".to_string()),
+        save_dir: Some(save_dir.clone()),
+        use_default_dir: true,
+        ..SaveOptions::default()
+    });
+    assert_eq!(path, save_dir.join("mix.txt"));
 }
