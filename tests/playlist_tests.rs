@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime};
@@ -114,5 +114,62 @@ fn test_formatted_csv() -> anyhow::Result<()> {
     assert_eq!(playlist.playlist_type, PlaylistType::Formatted);
     assert_eq!(playlist.date, None);
     assert_eq!(playlist.tracks.len(), 24);
+    Ok(())
+}
+
+/// Rekordbox TXT content with two tracks, as it looks after decoding the UTF-16 export.
+const REKORDBOX_TXT: &str =
+    "#\tTrack Title\tArtist\tBPM\n1\tFirst Song\tFirst Artist\t120.00\n2\tSecond Song\tSecond Artist\t121.00\n";
+
+/// Serato CSV content with the playlist info row and two tracks.
+const SERATO_CSV: &str = "\"name\",\"artist\",\"start time\",\"end time\",\"playtime\"
+\"Serato 30.3.2023\",\"\",\"30.3.2023, 16.04.53 EEST\",\"\",\"\"
+\"First Song\",\"First Artist\",\"16.04.53 EEST\",\"16.05.22 EEST\",\"00:00:29\"
+\"Second Song\",\"Second Artist\",\"16.05.22 EEST\",\"16.06.09 EEST\",\"00:00:47\"
+";
+
+#[test]
+fn empty_txt_is_an_error() {
+    assert!(Playlist::from_txt_str("", Path::new("empty.txt")).is_err());
+}
+
+#[test]
+fn header_only_rekordbox_txt_has_no_tracks() -> anyhow::Result<()> {
+    let playlist = Playlist::from_txt_str("#\tTrack Title\tArtist\n", Path::new("header.txt"))?;
+    assert!(playlist.tracks.is_empty());
+    Ok(())
+}
+
+#[test]
+fn rekordbox_txt_with_trailing_blank_lines() -> anyhow::Result<()> {
+    let text = format!("{REKORDBOX_TXT}\n\n");
+    let playlist = Playlist::from_txt_str(&text, Path::new("rekordbox.txt"))?;
+    assert_eq!(playlist.tracks.len(), 2);
+    Ok(())
+}
+
+#[test]
+fn rekordbox_txt_row_with_missing_columns() -> anyhow::Result<()> {
+    let text = "#\tTrack Title\tArtist\tBPM\n1\tFirst Song\tFirst Artist\t120.00\n2\tSecond Song\n";
+    let playlist = Playlist::from_txt_str(text, Path::new("rekordbox.txt"))?;
+    assert_eq!(playlist.tracks.len(), 2);
+    assert_eq!(playlist.tracks[1].title, "Second Song");
+    assert_eq!(playlist.tracks[1].artist, "");
+    Ok(())
+}
+
+#[test]
+fn header_only_serato_csv_is_an_error() {
+    let csv = "\"name\",\"artist\",\"start time\"\n";
+    assert!(Playlist::from_csv_reader(csv.as_bytes(), Path::new("serato.csv")).is_err());
+}
+
+#[test]
+fn serato_csv_row_with_missing_fields_is_kept() -> anyhow::Result<()> {
+    let csv = format!("{SERATO_CSV}\"Third Song\",\"Third Artist\"\n");
+    let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("serato.csv"))?;
+    assert_eq!(playlist.tracks.len(), 3);
+    assert_eq!(playlist.tracks[2].title, "Third Song");
+    assert_eq!(playlist.tracks[2].artist, "Third Artist");
     Ok(())
 }

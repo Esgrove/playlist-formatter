@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use anyhow::Context;
 use chrono::{NaiveDate, NaiveDateTime, NaiveTime, TimeDelta, Timelike};
 
 use super::playlist::Playlist;
@@ -10,7 +11,8 @@ use super::utils;
 
 /// Read a Serato CSV playlist file.
 pub fn read_serato_csv(path: &Path, data: &[BTreeMap<String, String>]) -> anyhow::Result<Playlist> {
-    let (playlist_name, playlist_date) = parse_serato_playlist_info(&data[0]);
+    let info_row = data.first().context("Serato CSV has no playlist info row")?;
+    let (playlist_name, playlist_date) = parse_serato_playlist_info(info_row);
     let tracks = parse_serato_tracks_from_data(data, playlist_date);
     let total_duration = utils::get_total_playtime(&tracks);
     let max_artist_length: usize = tracks.iter().map(Track::artist_length).max().unwrap_or(0);
@@ -45,7 +47,8 @@ pub fn read_serato_txt(
         }
     }
 
-    let (playlist_name, playlist_date) = parse_serato_playlist_info(&playlist_rows[0]);
+    let info_row = playlist_rows.first().context("Serato TXT has no playlist info row")?;
+    let (playlist_name, playlist_date) = parse_serato_playlist_info(info_row);
     let name = if playlist_name.is_empty() { name } else { playlist_name };
     let date = if playlist_date.is_none() {
         utils::extract_datetime_from_name(&name)

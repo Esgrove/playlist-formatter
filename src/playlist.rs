@@ -11,7 +11,7 @@ use std::string::String;
 use anyhow::{Context, Result, anyhow};
 use chrono::{NaiveDateTime, TimeDelta};
 use colored::Colorize;
-use csv::Reader;
+use csv::{Reader, ReaderBuilder};
 use encoding_rs_io::DecodeReaderBytes;
 use rust_xlsxwriter::{Format, FormatAlign, FormatBorder, RowNum, Workbook};
 
@@ -68,7 +68,7 @@ impl Playlist {
         // Map each header name to the column index they correspond to in the data, for example:
         // {"#": 0, "Artist": 1, "Track Title": 2}
         let header_map: BTreeMap<String, usize> = {
-            let headers = &lines[0];
+            let headers = lines.first().context("Playlist file is empty")?;
             headers
                 .iter()
                 .enumerate()
@@ -84,9 +84,10 @@ impl Playlist {
                 .map(|line| {
                     let mut items: BTreeMap<String, String> = BTreeMap::new();
                     // header map contains the index of the value corresponding to the key
+                    // Rows can have fewer columns than the header, so missing values are empty
                     for (key, index) in &header_map {
-                        let value = &line[*index];
-                        items.insert(key.clone(), value.clone());
+                        let value = line.get(*index).cloned().unwrap_or_default();
+                        items.insert(key.clone(), value);
                     }
                     items
                 })
@@ -125,7 +126,8 @@ impl Playlist {
     /// This can be either a Serato playlist or an already formatted file.
     /// The `path` gives the playlist name and is stored in the playlist, but is not read.
     pub fn from_csv_reader<R: Read>(input: R, path: &Path) -> Result<Self> {
-        let mut reader = Reader::from_reader(input);
+        // Flexible parsing keeps rows that have fewer fields than the header
+        let mut reader = ReaderBuilder::new().flexible(true).from_reader(input);
 
         // map each header name to the column index they correspond to in the data, for example:
         // {"name": 0, "artist": 1, "start time": 2}
@@ -460,11 +462,18 @@ impl Playlist {
     ) -> Vec<BTreeMap<String, String>> {
         reader
             .records()
-            .filter_map(Result::ok)
+            .filter_map(|result| match result {
+                Ok(record) => Some(record),
+                Err(error) => {
+                    log::warn!("Skipping unreadable CSV row: {error}");
+                    None
+                }
+            })
             .map(|record| {
                 let mut items: BTreeMap<String, String> = BTreeMap::new();
+                // Rows can have fewer fields than the header, so missing values are empty
                 for (name, index) in header_map {
-                    let value = &record[*index];
+                    let value = record.get(*index).unwrap_or_default();
                     items.insert(name.clone(), value.to_string());
                 }
                 items
@@ -475,13 +484,19 @@ impl Playlist {
     /// Split txt content string to lines, and each line to separate items
     fn read_txt_lines(text: &str) -> Vec<Vec<String>> {
         // Convert to lines and split each line from tab. This handles Rekordbox data.
+        // Blank lines, such as the ones at the end of a file, carry no data.
         let initial_lines: Vec<Vec<String>> = text
             .lines()
+            .filter(|line| !line.trim().is_empty())
             .map(|s| s.split('\t').map(|l| l.trim().to_string()).collect())
             .collect();
 
         // Check if this is a Serato txt: Serato has a divider on the second line
-        if initial_lines[1][0].chars().all(|c| c == '-') {
+        let is_serato = initial_lines
+            .get(1)
+            .and_then(|line| line.first())
+            .is_some_and(|value| !value.is_empty() && value.chars().all(|c| c == '-'));
+        if is_serato {
             // This is a Serato txt, need to do some extra parsing here...
             serato::read_serato_txt_lines(initial_lines)
         } else {
