@@ -210,61 +210,51 @@ impl Playlist {
 
     /// Print a nicely formatted playlist.
     pub fn print_pretty_playlist(&self) {
+        println!("{}", self.format_pretty_playlist());
+    }
+
+    /// Format the playlist as an aligned table with a header, track numbers, and play times when available.
+    ///
+    /// The play time column is left out when no track has a play time.
+    #[must_use]
+    pub fn format_pretty_playlist(&self) -> String {
         let index_width = self.tracks.len().to_string().chars().count();
-        let playtime_width = if self.max_playtime_length > 0 {
-            max(self.max_playtime_length, "PLAYTIME".to_string().chars().count())
-        } else {
-            0
-        };
+        let has_playtime = self.max_playtime_length > 0;
+        let playtime_width = max(self.max_playtime_length, "PLAYTIME".chars().count());
 
-        let header = if self.max_playtime_length > 0 {
-            format!(
-                "{:<index_width$}   {:<artist_width$}   {:<title_width$}   {:>playtime_width$}",
-                "#",
-                "ARTIST",
-                "TITLE",
-                "PLAYTIME",
-                index_width = index_width,
-                artist_width = self.max_artist_length,
-                title_width = self.max_title_length,
-                playtime_width = playtime_width
-            )
-        } else {
-            format!(
-                "{:<index_width$}   {:<artist_width$}   {:<title_width$}",
-                "#",
-                "ARTIST",
-                "TITLE",
-                index_width = index_width,
-                artist_width = self.max_artist_length,
-                title_width = self.max_title_length,
-            )
-        };
+        let mut header = format!(
+            "{:<index_width$}   {:<artist_width$}   {:<title_width$}",
+            "#",
+            "ARTIST",
+            "TITLE",
+            artist_width = self.max_artist_length,
+            title_width = self.max_title_length,
+        );
+        if has_playtime {
+            header = format!("{header}   {:>playtime_width$}", "PLAYTIME");
+        }
+        let divider = "-".repeat(header.chars().count());
+        // Without the play time column, the padding of the last column would be left at the end of each line
+        let header = header.trim_end().to_string();
 
-        let header_width = header.chars().count();
-        let divider = "-".repeat(header_width);
-
-        println!("{}", header.bold());
-        println!("{divider}");
-
+        let mut lines = vec![header.bold().to_string(), divider.clone()];
         for (index, track) in self.tracks.iter().enumerate() {
-            let playtime = track
-                .play_time
-                .map_or_else(|| "".normal(), |d| utils::formatted_duration(d).green());
-            println!(
-                "{:>0index_width$}   {:<artist_width$}   {:<title_width$}   {:>playtime_width$}",
+            let mut line = format!(
+                "{:>0index_width$}   {:<artist_width$}   {:<title_width$}",
                 index + 1,
                 track.artist,
                 track.title,
-                playtime,
-                index_width = index_width,
                 artist_width = self.max_artist_length,
                 title_width = self.max_title_length,
-                playtime_width = playtime_width
             );
+            if has_playtime {
+                let playtime = track.play_time.map_or_else(String::new, utils::formatted_duration);
+                line = format!("{line}   {}", format!("{playtime:>playtime_width$}").green());
+            }
+            lines.push(line.trim_end().to_string());
         }
-
-        println!("{divider}");
+        lines.push(divider);
+        lines.join("\n")
     }
 
     /// Get output file path.
@@ -317,8 +307,10 @@ impl Playlist {
         log::info!("Saving to: {}", path.display());
         if path.is_file() {
             if !overwrite_existing {
-                log::error!("Output file already exists: {}", path.display());
-                anyhow::bail!("use the {} option overwrite an existing output file", "force".bold());
+                anyhow::bail!(
+                    "Output file already exists: {}. Use the --force option to overwrite it",
+                    path.display()
+                );
             }
             log::info!("Overwriting existing file");
         }

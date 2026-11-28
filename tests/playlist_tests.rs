@@ -397,3 +397,31 @@ fn default_output_file_name_replaces_path_separators() {
     let path = playlist.get_output_file_path(None, false, &OutputFormat::Csv);
     assert_eq!(path.file_name().and_then(|name| name.to_str()), Some("Part 1-2.csv"));
 }
+
+#[test]
+fn overwrite_without_force_explains_the_option() -> anyhow::Result<()> {
+    let directory = tempfile::tempdir()?;
+    let output = directory.path().join("playlist.txt");
+    std::fs::write(&output, "existing")?;
+    let playlist = serato_csv_playlist();
+    let error = playlist
+        .save_to_file(Some(output.display().to_string()), false, false, &OutputFormat::Txt)
+        .unwrap_err();
+    let message = error.to_string();
+    assert!(message.contains("already exists"), "{message}");
+    assert!(message.contains("--force option to overwrite"), "{message}");
+    assert_eq!(std::fs::read_to_string(&output)?, "existing");
+    Ok(())
+}
+
+#[test]
+fn pretty_playlist_without_playtimes_has_no_trailing_whitespace() -> anyhow::Result<()> {
+    colored::control::set_override(false);
+    let playlist = Playlist::new(&TEST_FILES_DIR.join("rekordbox.txt"))?;
+    let output = playlist.format_pretty_playlist();
+    assert_eq!(output.lines().count(), playlist.tracks.len() + 3);
+    for line in output.lines() {
+        assert_eq!(line, line.trim_end(), "trailing whitespace in {line:?}");
+    }
+    Ok(())
+}
