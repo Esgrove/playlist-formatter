@@ -26,7 +26,6 @@ regex = "1.13.2"
 rust_xlsxwriter = { version = "0.104.0", features = ["chrono"] }
 strum = { version = "0.28.0", features = ["derive"] }
 strum_macros = "0.28.0"
-titlecase = "3.6.0"
 
 [[bin]]
 name = "playfmt"
