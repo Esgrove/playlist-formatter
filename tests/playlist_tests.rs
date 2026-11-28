@@ -136,7 +136,7 @@ fn empty_txt_is_an_error() {
 #[test]
 fn header_only_rekordbox_txt_has_no_tracks() -> anyhow::Result<()> {
     let playlist = Playlist::from_txt_str("#\tTrack Title\tArtist\n", Path::new("header.txt"))?;
-    assert!(playlist.tracks.is_empty());
+    assert_eq!(playlist.tracks.len(), 0);
     Ok(())
 }
 
