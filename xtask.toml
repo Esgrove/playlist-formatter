@@ -1,0 +1,71 @@
+# Tasks of this repository for the cli-tools xtask runner.
+# Plain `xtask` runs the test group, `xtask coverage` writes an HTML coverage report,
+# and `xtask install` installs playfmt with cargo install.
+# The check, bump, and update groups and the rust-* tasks are the built-in Rust tasks of xtask.
+
+[settings]
+default_group = "test"
+
+[flags.no-lint]
+short = "l"
+help = "Skip clippy"
+
+[groups.test]
+help = "Check formatting, run clippy, and run every test"
+tasks = ["cargo-fmt", "cargo-clippy", "cargo-nextest", "doc-tests"]
+
+[groups.coverage]
+help = "Run the tests with cargo-llvm-cov and write an HTML report to target/llvm-cov/html"
+tasks = ["llvm-cov"]
+
+[groups.install]
+help = "Install playfmt to the Cargo bin directory"
+tasks = ["cargo-install"]
+
+[tasks.cargo-fmt]
+label = "Rust formatting"
+priority = 1
+command = ["cargo", "fmt", "--all", "--check"]
+
+# The cargo tasks share the target directory, where cargo would make them wait on its build lock anyway.
+[tasks.cargo-clippy]
+label = "Clippy"
+when = "!no-lint"
+priority = 2
+locks = ["cargo-target"]
+command = ["cargo", "clippy", "--locked", "--all-targets", "--", "-Dwarnings"]
+
+[tasks.cargo-nextest]
+label = "Unit and integration tests"
+priority = 3
+locks = ["cargo-target"]
+require_commands = [
+    "cargo",
+    { name = "cargo-nextest", hint = "Install it with: cargo install --locked cargo-nextest" },
+]
+command = ["cargo", "nextest", "run", "--locked"]
+
+# nextest does not run doc tests, so they run separately.
+[tasks.doc-tests]
+label = "Doc tests"
+priority = 4
+locks = ["cargo-target"]
+command = ["cargo", "test", "--locked", "--doc"]
+
+[tasks.llvm-cov]
+label = "Test coverage"
+locks = ["cargo-target"]
+require_commands = [
+    "cargo",
+    { name = "cargo-llvm-cov", hint = "Install it with: cargo install --locked cargo-llvm-cov" },
+    { name = "cargo-nextest", hint = "Install it with: cargo install --locked cargo-nextest" },
+]
+command = ["cargo", "llvm-cov", "nextest", "--locked", "--html"]
+
+[tasks.cargo-install]
+label = "Install playfmt"
+locks = ["cargo-target"]
+command = ["cargo", "install", "--locked", "--path", "."]
+
+[rust_preset]
+commit_message = "build: bump version to {version}"
