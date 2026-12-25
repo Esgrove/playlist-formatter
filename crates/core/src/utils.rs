@@ -60,7 +60,7 @@ static RE_YYYY_MM_DD: LazyLock<Regex> = LazyLock::new(|| {
 
 /// Gives the times of day of the tracks in a playlist their dates.
 ///
-/// The exports have only the time of day for each track, so the date comes from the tracks before it.
+/// Most playlist files have only the time of day for each track, so the date comes from the tracks before it.
 #[derive(Debug, Clone)]
 pub(crate) struct TrackCalendar {
     /// Date of the latest track.
@@ -93,9 +93,15 @@ impl TrackCalendar {
             }
         }
         let start = self.date.to_datetime(time);
+        self.continue_from(start);
+        start
+    }
+
+    /// Continue from a track whose start time already has a date.
+    pub(crate) fn continue_from(&mut self, start: DateTime) {
+        self.date = start.date();
         self.first_date.get_or_insert(self.date);
         self.previous_start = Some(start);
-        start
     }
 
     /// Get the end time of the latest track from its time of day and its start time, when that is known.

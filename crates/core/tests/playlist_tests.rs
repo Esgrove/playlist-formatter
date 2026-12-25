@@ -711,6 +711,65 @@ fn formatted_csv_round_trip() -> anyhow::Result<()> {
 }
 
 #[test]
+fn legacy_formatted_csv_continues_past_midnight() -> anyhow::Result<()> {
+    let csv = "Artist,,Title,Time,Playtime,Start time
+A,-,Before,0:00:00,0:10:00,23:50:00
+B,-,Midnight,0:10:00,0:10:00,00:00:00
+C,-,After,0:20:00,0:10:00,00:10:00
+";
+    let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("Set 7.3.2024.csv"))?;
+    let starts: Vec<_> = playlist.tracks.iter().filter_map(|track| track.start_time).collect();
+    let next_day = date(2024, 3, 8);
+    assert_eq!(
+        starts,
+        [
+            date(2024, 3, 7).at(23, 50, 0, 0),
+            next_day.at(0, 0, 0, 0),
+            next_day.at(0, 10, 0, 0)
+        ]
+    );
+    Ok(())
+}
+
+#[test]
+fn undated_playlist_keeps_its_times_past_midnight_when_read_again() -> anyhow::Result<()> {
+    let csv = "name,artist,start time,end time
+Late,,,
+Before,Artist,23.55.00 EET,23.58.00 EET
+Across,Artist,23.58.00 EET,00.02.00 EET
+After,Artist,00.02.00 EET,00.05.30 EET
+";
+    let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("late.csv"))?;
+    let directory = TempTree::new();
+    let output = directory.join("late formatted.csv");
+    playlist.write_file(&output, &OutputFormat::Csv)?;
+    assert_eq!(Playlist::new(&output)?.tracks, playlist.tracks);
+    Ok(())
+}
+
+#[test]
+fn formatted_csv_time_of_day_follows_a_full_timestamp() -> anyhow::Result<()> {
+    // The full timestamps are exact, also when they are out of order
+    let csv = "Artist,,Title,Playtime,Start time,End time
+A,-,One,,2024.03.09 23:50:00,2024.03.09 23:55:00
+B,-,Two,,00:05:00,
+C,-,Three,,2024.03.08 12:00:00,2024.03.07 12:00:00
+";
+    let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("Set 8.3.2024.csv"))?;
+    let starts: Vec<_> = playlist.tracks.iter().filter_map(|track| track.start_time).collect();
+    assert_eq!(
+        starts,
+        [
+            date(2024, 3, 9).at(23, 50, 0, 0),
+            date(2024, 3, 10).at(0, 5, 0, 0),
+            date(2024, 3, 8).at(12, 0, 0, 0)
+        ]
+    );
+    assert_eq!(playlist.tracks[2].end_time, Some(date(2024, 3, 7).at(12, 0, 0, 0)));
+    Ok(())
+}
+
+#[test]
 fn formatted_csv_round_trip_keeps_tracks_with_missing_names() -> anyhow::Result<()> {
     let csv = "\"name\",\"artist\",\"start time\",\"end time\"
 \"Late 13.12.2018\",\"\",\"13.12.2018, 20.00.00 EET\",\"\"

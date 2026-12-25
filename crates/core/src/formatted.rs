@@ -8,7 +8,7 @@ use jiff::civil::{DateTime, Time};
 use super::playlist::Playlist;
 use super::track::Track;
 use super::types::{FileFormat, PlaylistType};
-use super::utils;
+use super::utils::{self, TrackCalendar};
 
 /// Format of the start and end times this program writes to a formatted CSV.
 pub const DATETIME_FORMAT: &str = "%Y.%m.%d %H:%M:%S";
@@ -58,12 +58,14 @@ pub fn read_formatted_csv(path: &Path, data: &[BTreeMap<String, String>]) -> Pla
 ///
 /// A track can have only an artist or a title, or neither of them.
 /// The total play time row at the end is skipped, since it has no separator between the artist and the title.
-/// A time with only the time of day gets the playlist date, or the placeholder date when the date is unknown.
+/// A time with only the time of day gets its date from the tracks before it,
+/// starting from the playlist date, or from the placeholder date when the date is unknown.
 #[must_use]
 pub fn parse_formatted_tracks_from_data(
     data: &[BTreeMap<String, String>],
     playlist_date: Option<DateTime>,
 ) -> Vec<Track> {
+    let mut calendar = TrackCalendar::new(playlist_date);
     let mut tracks: Vec<Track> = Vec::new();
     for row in data {
         let artist = row.get("Artist").cloned().unwrap_or_default();
@@ -75,21 +77,35 @@ pub fn parse_formatted_tracks_from_data(
         let play_time = row.get("Playtime").and_then(|value| utils::parse_duration(value));
         let start_time = row
             .get("Start time")
-            .and_then(|value| parse_datetime(value, playlist_date));
+            .and_then(|value| parse_start_time(value, &mut calendar));
         let end_time = row
             .get("End time")
-            .and_then(|value| parse_datetime(value, playlist_date));
+            .and_then(|value| parse_end_time(value, &calendar, start_time));
         tracks.push(Track::new_with_time(artist, title, start_time, end_time, play_time));
     }
     tracks
 }
 
-/// Parse a full timestamp, or a time of day combined with the playlist date or the placeholder date.
-fn parse_datetime(value: &str, playlist_date: Option<DateTime>) -> Option<DateTime> {
-    let value = value.trim();
-    DateTime::strptime(DATETIME_FORMAT, value).ok().or_else(|| {
-        let time = Time::strptime(TIME_FORMAT, value).ok()?;
-        let date = playlist_date.map_or(utils::PLACEHOLDER_DATE, jiff::civil::DateTime::date);
-        Some(date.to_datetime(time))
-    })
+/// Parse a start time that is a full timestamp or a time of day, and continue the calendar from it.
+fn parse_start_time(value: &str, calendar: &mut TrackCalendar) -> Option<DateTime> {
+    if let Some(start) = parse_timestamp(value) {
+        calendar.continue_from(start);
+        return Some(start);
+    }
+    parse_time_of_day(value).map(|time| calendar.start_at(time))
+}
+
+/// Parse an end time that is a full timestamp or a time of day.
+fn parse_end_time(value: &str, calendar: &TrackCalendar, start_time: Option<DateTime>) -> Option<DateTime> {
+    parse_timestamp(value).or_else(|| parse_time_of_day(value).map(|time| calendar.end_at(time, start_time)))
+}
+
+/// Parse a time with its date.
+fn parse_timestamp(value: &str) -> Option<DateTime> {
+    DateTime::strptime(DATETIME_FORMAT, value.trim()).ok()
+}
+
+/// Parse a time without a date.
+fn parse_time_of_day(value: &str) -> Option<Time> {
+    Time::strptime(TIME_FORMAT, value.trim()).ok()
 }
