@@ -8,7 +8,8 @@ use std::io::Read;
 use std::path::Path;
 
 use anyhow::{Context, Result, anyhow};
-use csv::{Reader, ReaderBuilder};
+use csv::{ByteRecord, Reader, ReaderBuilder, StringRecord};
+use encoding_rs::WINDOWS_1252;
 use encoding_rs_io::DecodeReaderBytes;
 
 use super::playlist::Playlist;
@@ -116,9 +117,10 @@ impl Playlist {
     ///
     /// This can be either a Serato playlist or an already formatted file.
     /// The `path` gives the playlist name and is stored in the playlist, but is not read.
+    /// A row that is not valid UTF-8 is read as Windows-1252, which other programs can save a CSV file in.
     ///
     /// # Errors
-    /// Returns an error if the CSV header cannot be read,
+    /// Returns an error if the input cannot be read,
     /// or a Serato playlist is missing a required column or the playlist info row.
     pub fn from_csv_reader<R: Read>(input: R, path: &Path) -> Result<Self> {
         // Flexible parsing keeps rows that have fewer fields than the header
@@ -127,7 +129,7 @@ impl Playlist {
         // map each header name to the column index they correspond to in the data, for example:
         // {"name": 0, "artist": 1, "start time": 2}
         let header_map: BTreeMap<String, usize> = {
-            let headers = reader.headers()?;
+            let headers = decode_record(reader.byte_headers()?.clone());
             headers
                 .iter()
                 .enumerate()
@@ -137,7 +139,7 @@ impl Playlist {
 
         log::trace!("CSV headers ({}): {:?}", header_map.keys().len(), header_map.keys());
 
-        let data = map_track_data(&mut reader, &header_map);
+        let data = map_track_data(&mut reader, &header_map)?;
         log::trace!("Rows ({}):", data.len());
         for row in &data {
             log::trace!("{row:?}");
@@ -161,29 +163,41 @@ impl Playlist {
 }
 
 /// Map track data to a dictionary (header key: track value).
+///
+/// # Errors
+/// Returns an error if the input cannot be read to its end, since the missing rows would be lost without a notice.
 fn map_track_data<R: Read>(
     reader: &mut Reader<R>,
     header_map: &BTreeMap<String, usize>,
-) -> Vec<BTreeMap<String, String>> {
+) -> Result<Vec<BTreeMap<String, String>>> {
     reader
-        .records()
-        .filter_map(|result| match result {
-            Ok(record) => Some(record),
-            Err(error) => {
-                log::warn!("Skipping unreadable CSV row: {error}");
-                None
-            }
-        })
-        .map(|record| {
+        .byte_records()
+        .map(|result| {
+            let record = decode_record(result.context("Failed to read a CSV row")?);
             let mut items: BTreeMap<String, String> = BTreeMap::new();
             // Rows can have fewer fields than the header, so missing values are empty
             for (name, index) in header_map {
                 let value = record.get(*index).unwrap_or_default();
                 items.insert(name.clone(), value.to_string());
             }
-            items
+            Ok(items)
         })
         .collect()
+}
+
+/// Decode a CSV row from UTF-8, or from Windows-1252 when it is not valid UTF-8.
+///
+/// Windows-1252 has a character for every byte, so no row is left out.
+fn decode_record(record: ByteRecord) -> StringRecord {
+    StringRecord::from_byte_record(record).unwrap_or_else(|error| {
+        let record = error.into_byte_record();
+        let line = record.position().map_or(1, csv::Position::line);
+        log::warn!("CSV line {line} is not valid UTF-8, reading it as Windows-1252");
+        record
+            .iter()
+            .map(|field| WINDOWS_1252.decode_without_bom_handling(field).0)
+            .collect()
+    })
 }
 
 /// Split txt content string to lines, and each line to separate items

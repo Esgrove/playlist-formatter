@@ -174,6 +174,47 @@ fn serato_csv_row_with_missing_fields_is_kept() -> anyhow::Result<()> {
     Ok(())
 }
 
+#[test]
+fn csv_rows_that_are_not_valid_utf8_are_read_as_windows_1252() -> anyhow::Result<()> {
+    // Only the second track is not valid UTF-8, so the others keep their characters
+    let formatted =
+        b"Artist,,Title,Playtime\nH\xc3\xa4rk\xc3\xb6,-,One,1:00\nMy\xf6,-,Two \x96 Live,2:00\nC,-,Three,3:00\n";
+    let playlist = Playlist::from_csv_reader(&formatted[..], Path::new("set.csv"))?;
+    let tracks: Vec<String> = playlist.tracks.iter().map(ToString::to_string).collect();
+    assert_eq!(tracks, ["Härkö - One", "Myö - Two – Live", "C - Three"]);
+    assert_eq!(playlist.total_duration(), Some(SignedDuration::from_mins(6)));
+
+    let serato = b"name,artist,start time\nJuhlay\xf6 8.3.2024,,\nOne,A,20.00.00 EET\nY\xf6,B,20.05.00 EET\n";
+    let playlist = Playlist::from_csv_reader(&serato[..], Path::new("set.csv"))?;
+    let tracks: Vec<String> = playlist.tracks.iter().map(ToString::to_string).collect();
+    assert_eq!(playlist.name, "Juhlayö 8.3.2024");
+    assert_eq!(playlist.date, Some(date(2024, 3, 8).at(0, 0, 0, 0)));
+    assert_eq!(tracks, ["A - One", "B - Yö"]);
+    Ok(())
+}
+
+#[test]
+fn csv_header_that_is_not_valid_utf8_is_read() -> anyhow::Result<()> {
+    let csv = b"name,artist,lis\xe4tieto\nParty,,\nOne,A,x\n";
+    let playlist = Playlist::from_csv_reader(&csv[..], Path::new("set.csv"))?;
+    assert_eq!(playlist.tracks.len(), 1);
+    Ok(())
+}
+
+#[test]
+fn csv_read_error_is_not_a_shorter_playlist() {
+    /// Fails every read, like a disk that is disconnected.
+    struct FailingReader;
+    impl std::io::Read for FailingReader {
+        fn read(&mut self, _buffer: &mut [u8]) -> std::io::Result<usize> {
+            Err(std::io::Error::other("disconnected"))
+        }
+    }
+    let input = std::io::Read::chain(SERATO_CSV.as_bytes(), FailingReader);
+    let error = Playlist::from_csv_reader(input, Path::new("serato.csv")).unwrap_err();
+    assert!(format!("{error:#}").contains("disconnected"), "{error:#}");
+}
+
 /// Format one Serato TXT line by padding each value to its column width in characters.
 fn serato_txt_line(values: [&str; 7]) -> String {
     let mut line = String::new();

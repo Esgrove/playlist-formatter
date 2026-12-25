@@ -8,6 +8,8 @@ It has a CLI, `playfmt`, and a desktop app for macOS and Windows, which support:
 - CSV and TXT playlists exported from Serato DJ Pro
 - TXT playlists exported from Rekordbox
 
+CSV files are read as UTF-8, and rows that are not valid UTF-8 as Windows-1252.
+
 > **Note**: Expects Finnish time and date formatting and might not work fully in case timestamps are in a different format
 
 ## Desktop app

@@ -19,6 +19,7 @@ colored.workspace = true
 csv.workspace = true
 dirs.workspace = true
 dunce.workspace = true
+encoding_rs.workspace = true
 encoding_rs_io.workspace = true
 jiff.workspace = true
 log.workspace = true

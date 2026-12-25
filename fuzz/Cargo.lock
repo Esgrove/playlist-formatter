@@ -437,6 +437,7 @@ dependencies = [
  "csv",
  "dirs",
  "dunce",
+ "encoding_rs",
  "encoding_rs_io",
  "jiff",
  "log",
