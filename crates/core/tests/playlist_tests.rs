@@ -549,6 +549,31 @@ fn formatted_csv_round_trip() -> anyhow::Result<()> {
 }
 
 #[test]
+fn formatted_csv_round_trip_keeps_tracks_with_missing_names() -> anyhow::Result<()> {
+    let csv = "\"name\",\"artist\",\"start time\",\"end time\"
+\"Late 13.12.2018\",\"\",\"13.12.2018, 20.00.00 EET\",\"\"
+\"Only Title\",\"\",\"20.00.00 EET\",\"20.03.00 EET\"
+\"\",\"Only Artist\",\"20.03.00 EET\",\"20.05.00 EET\"
+\"\",\"\",\"20.05.00 EET\",\"20.06.00 EET\"
+\"Song\",\"Artist\",\"20.06.00 EET\",\"20.09.00 EET\"
+";
+    let original = Playlist::from_csv_reader(csv.as_bytes(), Path::new("late.csv"))?;
+    assert_eq!(original.tracks.len(), 4);
+    let directory = TempTree::new();
+    let output = directory.join("Late 13.12.2018.csv");
+    original.save_to_file(&SaveOptions {
+        path: Some(output.display().to_string()),
+        ..SaveOptions::default()
+    })?;
+
+    let formatted = Playlist::new(&output)?;
+    let names = |playlist: &Playlist| playlist.tracks.iter().map(ToString::to_string).collect::<Vec<_>>();
+    assert_eq!(names(&formatted), names(&original));
+    assert_eq!(formatted.total_duration, original.total_duration);
+    Ok(())
+}
+
+#[test]
 fn serato_csv_with_overlapping_tracks() -> anyhow::Result<()> {
     let path = TEST_FILES_DIR.join("serato 8.3.2024.csv");
     let playlist = Playlist::new(&path)?;

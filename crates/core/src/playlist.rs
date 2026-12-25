@@ -396,7 +396,7 @@ impl Playlist {
     fn write_csv_file(&self, filepath: &Path) -> Result<()> {
         let time_format = self.track_time_format();
         let mut writer = csv::Writer::from_path(filepath)?;
-        writer.write_record(["Artist", "", "Title", "Playtime", "Start time", "End time"])?;
+        writer.write_record(formatted::HEADER)?;
         for track in &self.tracks {
             let duration = track.play_time.map_or_else(String::new, utils::formatted_duration);
             let start_time = track
@@ -407,7 +407,7 @@ impl Playlist {
                 .map_or_else(String::new, |t| t.strftime(time_format).to_string());
             writer.write_record([
                 track.artist.clone(),
-                "-".to_string(),
+                formatted::SEPARATOR.to_string(),
                 track.title.clone(),
                 duration,
                 start_time,
@@ -462,7 +462,7 @@ impl Playlist {
         for (i, track) in self.tracks.iter().enumerate() {
             let row = RowNum::try_from(i + 1)?;
             sheet.write_string(row, 0, &track.artist)?;
-            sheet.write_string(row, 1, "-")?;
+            sheet.write_string(row, 1, formatted::SEPARATOR)?;
             sheet.write_string(row, 2, &track.title)?;
             if let Some(play_time) = track.play_time {
                 sheet.write_number_with_format(row, 3, utils::excel_duration(play_time), &duration_format)?;

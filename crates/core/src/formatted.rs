@@ -17,6 +17,14 @@ pub const DATETIME_FORMAT: &str = "%Y.%m.%d %H:%M:%S";
 /// and of the start times in formatted CSV files from the legacy Python version.
 pub const TIME_FORMAT: &str = "%H:%M:%S";
 
+/// Column names of the formatted CSV this program writes.
+///
+/// The column without a name separates the artist from the title.
+pub const HEADER: [&str; 6] = ["Artist", "", "Title", "Playtime", "Start time", "End time"];
+
+/// Value of the column between the artist and the title on every track row.
+pub const SEPARATOR: &str = "-";
+
 /// Read a formatted CSV playlist file.
 ///
 /// Reads both the files this program writes, with the "Playtime", "Start time", and "End time" columns,
@@ -56,7 +64,8 @@ pub fn read_formatted_csv(path: &Path, data: &[BTreeMap<String, String>]) -> Pla
 
 /// Parse track data from dictionary.
 ///
-/// Rows without an artist or a title, such as the total play time row at the end, are skipped.
+/// A track can have only an artist or a title, or neither of them.
+/// The total play time row at the end is skipped, since it has no separator between the artist and the title.
 /// A time with only the time of day gets the playlist date, or the placeholder date when the date is unknown.
 #[must_use]
 pub fn parse_formatted_tracks_from_data(
@@ -67,7 +76,8 @@ pub fn parse_formatted_tracks_from_data(
     for row in data {
         let artist = row.get("Artist").cloned().unwrap_or_default();
         let title = row.get("Title").cloned().unwrap_or_default();
-        if artist.is_empty() || title.is_empty() {
+        let is_track = !artist.is_empty() || !title.is_empty() || row.get("").is_some_and(|value| value == SEPARATOR);
+        if !is_track {
             continue;
         }
         let play_time = row.get("Playtime").and_then(|value| utils::parse_duration(value));

@@ -7,11 +7,14 @@
 use std::fmt::Write;
 use std::path::Path;
 
+use cli_tools_common::test_support::TempTree;
 use jiff::SignedDuration;
+use jiff::civil::{DateTime, date};
 use proptest::prelude::*;
 
-use playlist_formatter::playlist::Playlist;
+use playlist_formatter::playlist::{Playlist, SaveOptions};
 use playlist_formatter::serato;
+use playlist_formatter::track::Track;
 use playlist_formatter::utils;
 
 /// Column widths of the Serato TXT export in `tests/files/serato.txt`, in characters.
@@ -52,7 +55,41 @@ fn serato_row() -> impl Strategy<Value = Vec<String>> {
     column_values
 }
 
+/// A track with any text, with times within a week and to the second, as the formatted CSV stores them.
+fn track() -> impl Strategy<Value = Track> {
+    let time = || proptest::option::of((0_i64..604_800).prop_map(playlist_time));
+    let play_time = proptest::option::of((1_i64..100_000).prop_map(SignedDuration::from_secs));
+    ("\\PC{0,20}", "\\PC{0,20}", time(), time(), play_time)
+        .prop_map(|(artist, title, start, end, play_time)| Track::new_with_time(artist, title, start, end, play_time))
+}
+
+/// The time the given number of seconds after the start of the test playlist.
+fn playlist_time(seconds: i64) -> DateTime {
+    date(2024, 3, 8).at(18, 0, 0, 0) + SignedDuration::from_secs(seconds)
+}
+
 proptest! {
+    #[test]
+    fn formatted_csv_keeps_every_track(tracks in proptest::collection::vec(track(), 0..8)) {
+        let csv = "name,artist,start time\nParty,,\"8.3.2024, 18.00.00 EET\"\n";
+        let mut playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("party.csv")).unwrap();
+        playlist.tracks = tracks;
+        let directory = TempTree::new();
+        let output = directory.join("Party 8.3.2024.csv");
+        let options = SaveOptions { path: Some(output.display().to_string()), ..SaveOptions::default() };
+        playlist.save_to_file(&options).unwrap();
+
+        let read = Playlist::new(&output).unwrap();
+        prop_assert_eq!(read.tracks.len(), playlist.tracks.len());
+        for (read, written) in read.tracks.iter().zip(&playlist.tracks) {
+            prop_assert_eq!(&read.artist, &written.artist);
+            prop_assert_eq!(&read.title, &written.title);
+            prop_assert_eq!(read.start_time, written.start_time);
+            prop_assert_eq!(read.end_time, written.end_time);
+            prop_assert_eq!(read.play_time, written.play_time);
+        }
+    }
+
     #[test]
     fn parse_duration_reads_formatted_duration(seconds in 1_i64..1_000_000) {
         let duration = SignedDuration::from_secs(seconds);
