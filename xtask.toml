@@ -21,11 +21,22 @@ help = "Commit the Cargo.toml and Cargo.lock changes once every step passes"
 
 [groups.test]
 help = "Check formatting, item order, and prose, run clippy, run every test, and fuzz every target"
-tasks = ["cargo-fmt", "rsorder", "slb", "cargo-clippy", "cargo-nextest", "doc-tests", "fuzz"]
+tasks = [
+    "cargo-fmt",
+    "rsorder",
+    "slb",
+    "cargo-clippy",
+    "cargo-clippy-linux",
+    "cargo-nextest",
+    "cargo-nextest-linux",
+    "doc-tests",
+    "doc-tests-linux",
+    "fuzz",
+]
 
 [groups.coverage]
 help = "Run the tests with cargo-llvm-cov and write an HTML report to target/llvm-cov/html"
-tasks = ["llvm-cov"]
+tasks = ["llvm-cov", "llvm-cov-linux"]
 
 [groups.deny]
 help = "Check the licenses, advisories, and sources of the dependencies with cargo-deny"
@@ -59,15 +70,26 @@ skip_if_missing = { name = "slb", hint = "Install it with: cargo install --locke
 command = ["slb", "--quiet", "."]
 
 # The cargo tasks share the target directory, where cargo would make them wait on its build lock anyway.
+# The desktop app supports only macOS and Windows, so each of them has a Linux version that leaves it out.
 [tasks.cargo-clippy]
 label = "Clippy"
+platforms = ["macos", "windows"]
 when = "!no-lint"
 priority = 2
 locks = ["cargo-target"]
 command = ["cargo", "clippy", "--locked", "--workspace", "--all-targets", "--", "-Dwarnings"]
 
+[tasks.cargo-clippy-linux]
+label = "Clippy"
+platforms = ["linux"]
+when = "!no-lint"
+priority = 2
+locks = ["cargo-target"]
+command = ["cargo", "clippy", "--locked", "--workspace", "--exclude", "playlist-formatter-gui", "--all-targets", "--", "-Dwarnings"]
+
 [tasks.cargo-nextest]
 label = "Unit, integration, CLI, and property tests"
+platforms = ["macos", "windows"]
 priority = 3
 locks = ["cargo-target"]
 require_commands = [
@@ -76,12 +98,31 @@ require_commands = [
 ]
 command = ["cargo", "nextest", "run", "--locked", "--workspace"]
 
+[tasks.cargo-nextest-linux]
+label = "Unit, integration, CLI, and property tests"
+platforms = ["linux"]
+priority = 3
+locks = ["cargo-target"]
+require_commands = [
+    "cargo",
+    { name = "cargo-nextest", hint = "Install it with: cargo install --locked cargo-nextest" },
+]
+command = ["cargo", "nextest", "run", "--locked", "--workspace", "--exclude", "playlist-formatter-gui"]
+
 # nextest does not run doc tests, so they run separately.
 [tasks.doc-tests]
 label = "Doc tests"
+platforms = ["macos", "windows"]
 priority = 4
 locks = ["cargo-target"]
 command = ["cargo", "test", "--locked", "--workspace", "--doc"]
+
+[tasks.doc-tests-linux]
+label = "Doc tests"
+platforms = ["linux"]
+priority = 4
+locks = ["cargo-target"]
+command = ["cargo", "test", "--locked", "--workspace", "--exclude", "playlist-formatter-gui", "--doc"]
 
 # The fuzz crate is its own workspace with its own target directory, so it runs next to the cargo tasks.
 # FUZZ_SECONDS and FUZZ_REQUIRED from the environment set the time per target and whether a missing toolchain fails.
@@ -93,6 +134,7 @@ command = ["bash", "fuzz.sh"]
 
 [tasks.llvm-cov]
 label = "Test coverage"
+platforms = ["macos", "windows"]
 locks = ["cargo-target"]
 require_commands = [
     "cargo",
@@ -100,6 +142,17 @@ require_commands = [
     { name = "cargo-nextest", hint = "Install it with: cargo install --locked cargo-nextest" },
 ]
 command = ["cargo", "llvm-cov", "nextest", "--locked", "--workspace", "--html"]
+
+[tasks.llvm-cov-linux]
+label = "Test coverage"
+platforms = ["linux"]
+locks = ["cargo-target"]
+require_commands = [
+    "cargo",
+    { name = "cargo-llvm-cov", hint = "Install it with: cargo install --locked cargo-llvm-cov" },
+    { name = "cargo-nextest", hint = "Install it with: cargo install --locked cargo-nextest" },
+]
+command = ["cargo", "llvm-cov", "nextest", "--locked", "--workspace", "--exclude", "playlist-formatter-gui", "--html"]
 
 [tasks.cargo-deny]
 label = "Dependency audit"
