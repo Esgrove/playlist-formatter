@@ -24,6 +24,12 @@ const MAX_UNDO_STEPS: usize = 1000;
 /// Time of day without seconds, accepted when editing a start or end time.
 const SHORT_TIME_FORMAT: &str = "%H:%M";
 
+/// Date formats accepted when editing the playlist date. The first one is used for showing it.
+const DATE_FORMATS: [&str; 3] = ["%d.%m.%Y", "%Y.%m.%d", "%Y-%m-%d"];
+
+/// Earliest year accepted when editing the playlist date, so a year with two digits is not taken as an ancient one.
+const FIRST_YEAR: i16 = 1900;
+
 /// Date format in the names of playlist files.
 const NAME_DATE_FORMAT: &str = "%-d.%-m.%Y";
 
@@ -58,6 +64,10 @@ pub enum EditError {
     InvalidTime,
     /// The text is not a duration.
     InvalidDuration,
+    /// The text is not a date.
+    InvalidDate,
+    /// The playlist name is empty.
+    EmptyName,
     /// The change would move a time outside the supported years.
     DateOutOfRange,
     /// The document has no track with the given index.
@@ -127,6 +137,12 @@ impl PlaylistDocument {
             .tracks
             .get(index)
             .map(|track| track_field_text(track, field))
+    }
+
+    /// Get the playlist date as text to show when it is edited. A missing date is an empty text.
+    #[must_use]
+    pub fn date_text(&self) -> String {
+        date_of(self.playlist.date).map_or_else(String::new, |date| date.strftime(DATE_FORMATS[0]).to_string())
     }
 
     /// Get the path that saving can write to without asking for one.
@@ -240,31 +256,27 @@ impl PlaylistDocument {
     /// # Errors
     /// Returns an error if a track time would move outside the supported years.
     pub fn set_date(&mut self, date: Option<Date>) -> Result<bool, EditError> {
-        let current = date_of(self.playlist.date);
-        if date == current {
-            return Ok(false);
+        let tracks = self.tracks_on_date(date)?;
+        Ok(self.edit(|playlist| change_date(playlist, date, tracks)))
+    }
+
+    /// Set the playlist name and date from text as one edit. Returns true when either one changed.
+    ///
+    /// An empty date text removes the date. The track times move with the date as in [`Self::set_date`].
+    ///
+    /// # Errors
+    /// Returns an error if the name is empty, the date text is not a date,
+    /// or a track time would move outside the supported years.
+    pub fn set_details(&mut self, name: &str, date: &str) -> Result<bool, EditError> {
+        let name = single_line(name);
+        if name.is_empty() {
+            return Err(EditError::EmptyName);
         }
-        let first_track_date = || {
-            let mut times = self.playlist.tracks.iter().filter_map(|track| track.start_time);
-            times.next().map(DateTime::date)
-        };
-        let from = current.or_else(first_track_date).unwrap_or(utils::PLACEHOLDER_DATE);
-        let to = date.unwrap_or(utils::PLACEHOLDER_DATE);
-        let days = from.until(to).map_err(|_| EditError::DateOutOfRange)?;
-        let shift = |time: Option<DateTime>| {
-            time.map(|time| time.checked_add(days))
-                .transpose()
-                .map_err(|_| EditError::DateOutOfRange)
-        };
-        let mut tracks = self.playlist.tracks.clone();
-        for track in &mut tracks {
-            track.start_time = shift(track.start_time)?;
-            track.end_time = shift(track.end_time)?;
-        }
-        let time = self.playlist.date.map_or_else(Time::midnight, DateTime::time);
+        let date = parse_date(date)?;
+        let tracks = self.tracks_on_date(date)?;
         Ok(self.edit(|playlist| {
-            playlist.date = date.map(|date| date.to_datetime(time));
-            playlist.tracks = tracks;
+            playlist.name = name;
+            change_date(playlist, date, tracks);
         }))
     }
 
@@ -390,6 +402,32 @@ impl PlaylistDocument {
         })
     }
 
+    /// Get the tracks with their times moved to another playlist date.
+    fn tracks_on_date(&self, date: Option<Date>) -> Result<Vec<Track>, EditError> {
+        let mut tracks = self.playlist.tracks.clone();
+        let current = date_of(self.playlist.date);
+        if date == current {
+            return Ok(tracks);
+        }
+        let first_track_date = || {
+            let mut times = self.playlist.tracks.iter().filter_map(|track| track.start_time);
+            times.next().map(DateTime::date)
+        };
+        let from = current.or_else(first_track_date).unwrap_or(utils::PLACEHOLDER_DATE);
+        let to = date.unwrap_or(utils::PLACEHOLDER_DATE);
+        let days = from.until(to).map_err(|_| EditError::DateOutOfRange)?;
+        let shift = |time: Option<DateTime>| {
+            time.map(|time| time.checked_add(days))
+                .transpose()
+                .map_err(|_| EditError::DateOutOfRange)
+        };
+        for track in &mut tracks {
+            track.start_time = shift(track.start_time)?;
+            track.end_time = shift(track.end_time)?;
+        }
+        Ok(tracks)
+    }
+
     /// Parse an edited time of a track. A time of day gets the date that puts it closest to the reference time.
     fn parse_time(&self, text: &str, reference: Option<DateTime>, index: usize) -> Result<Option<DateTime>, EditError> {
         let text = text.trim();
@@ -462,6 +500,8 @@ impl fmt::Display for EditError {
         formatter.write_str(match self {
             Self::InvalidTime => "Enter a time such as 21:30:00, or a date and time such as 2024.03.08 21:30:00",
             Self::InvalidDuration => "Enter a duration such as 3:45 or 1:02:30",
+            Self::InvalidDate => "Enter a date such as 24.12.2024, or leave it empty",
+            Self::EmptyName => "Enter a name for the playlist",
             Self::DateOutOfRange => "The date is outside the supported years",
             Self::TrackNotFound => "The track does not exist",
         })
@@ -481,6 +521,15 @@ fn take_tracks(tracks: &mut Vec<Track>, indices: &BTreeSet<usize>) -> Vec<Track>
     }
     *tracks = kept;
     taken
+}
+
+/// Set the date of a playlist, with the tracks whose times are on that date. The start time of the playlist stays.
+fn change_date(playlist: &mut Playlist, date: Option<Date>, tracks: Vec<Track>) {
+    if date != date_of(playlist.date) {
+        let time = playlist.date.map_or_else(Time::midnight, DateTime::time);
+        playlist.date = date.map(|date| date.to_datetime(time));
+        playlist.tracks = tracks;
+    }
 }
 
 /// Get the text of a track field for editing. A missing value is an empty text.
@@ -504,6 +553,20 @@ fn parse_play_time(text: &str) -> Result<Option<SignedDuration>, EditError> {
     utils::parse_duration(text)
         .map(|duration| Some(duration).filter(|duration| !duration.is_zero()))
         .ok_or(EditError::InvalidDuration)
+}
+
+/// Parse an edited playlist date. An empty text means that there is no date.
+fn parse_date(text: &str) -> Result<Option<Date>, EditError> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(None);
+    }
+    DATE_FORMATS
+        .iter()
+        .filter_map(|format| Date::strptime(format, text).ok())
+        .find(|date| date.year() >= FIRST_YEAR)
+        .map(Some)
+        .ok_or(EditError::InvalidDate)
 }
 
 /// Trim an edited name and replace line breaks and other control characters with spaces,

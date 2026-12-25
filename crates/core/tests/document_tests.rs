@@ -132,6 +132,52 @@ fn set_date_outside_the_supported_years_changes_nothing() {
 }
 
 #[test]
+fn set_details_changes_the_name_and_date_as_one_edit() {
+    let mut document = late_night_document();
+    let before = document.playlist().clone();
+    assert_eq!(document.set_details(" New name ", "1.2.2025"), Ok(true));
+    assert_eq!(document.playlist().name, "New name");
+    assert_eq!(document.date_text(), "01.02.2025");
+    let days = before.date.unwrap().date().until(date(2025, 2, 1)).unwrap();
+    for (track, old) in document.playlist().tracks.iter().zip(&before.tracks) {
+        assert_eq!(track.start_time, old.start_time.map(|time| time + days));
+    }
+    assert!(document.undo());
+    assert_eq!(document.playlist().name, before.name);
+    assert_eq!(document.playlist().date, before.date);
+    assert_eq!(document.playlist().tracks, before.tracks);
+    assert!(!document.can_undo());
+}
+
+#[test]
+fn set_details_accepts_the_common_date_formats() {
+    for text in ["24.12.2024", "2024.12.24", "2024-12-24", " 24.12.2024 "] {
+        let mut document = late_night_document();
+        document.set_details("Name", text).unwrap();
+        assert_eq!(document.date_text(), "24.12.2024", "{text}");
+    }
+    let mut document = late_night_document();
+    document.set_details("Name", " ").unwrap();
+    assert_eq!(document.playlist().date, None);
+    assert_eq!(document.date_text(), "");
+}
+
+#[test]
+fn set_details_rejects_invalid_values_without_changes() {
+    let mut document = late_night_document();
+    for (name, date, error) in [
+        ("Name", "24.13.2024", EditError::InvalidDate),
+        ("Name", "24.12.24", EditError::InvalidDate),
+        ("Name", "yesterday", EditError::InvalidDate),
+        (" ", "24.12.2024", EditError::EmptyName),
+    ] {
+        assert_eq!(document.set_details(name, date), Err(error), "{name:?} {date:?}");
+    }
+    assert!(!document.is_modified());
+    assert!(!document.can_undo());
+}
+
+#[test]
 fn move_tracks_keeps_their_order() {
     let mut document = numbered_document(5);
     assert_eq!(document.move_tracks(&indices(&[3, 1]), 5), Some(3));
