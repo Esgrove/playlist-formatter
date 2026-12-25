@@ -22,8 +22,10 @@ It expects Finnish date and time formatting in the exported timestamps.
 - `crates/cli/`: the `playfmt` binary, with its clap arguments in `cli.rs`.
     - `tests/playfmt_cli_tests.rs`: tests that run the binary with a temporary home directory and config file.
 - `crates/gui/`: the `playlist-formatter-gui` desktop app on gpui-kit, for macOS and Windows.
-  It has the main view in `app/`, and the actions with their shortcuts and menus in `menus.rs`.
+  It has the main view in `app/`, the actions with their shortcuts and menus in `menus.rs`,
+  and the light and dark color palettes in `theme.rs`.
     - `src/app/tests.rs`: tests that drive the real view in a headless window.
+- `assets/`: the fonts that the desktop app embeds, with their licenses.
 - `crates/build-info/`: build script helper that records the version, build time, and git commit for `--version`.
 - `fuzz/`: cargo-fuzz targets for the TXT and CSV parsers, in a separate workspace that needs the nightly toolchain.
 - `playfmt.toml`: an example user config file.

@@ -6,6 +6,7 @@ use std::rc::Rc;
 use gpui_kit::{Action, AnyWindowHandle, AppContext as _, Entity, TestAppContext, WindowOptions};
 
 use crate::app::AppView;
+use crate::theme::ThemePreference;
 
 /// The main window with its view.
 pub struct TestApp {
@@ -21,6 +22,7 @@ impl TestApp {
         let opened = Rc::new(RefCell::new(None));
         cx.update(|cx| {
             gpui_kit::init(cx);
+            crate::theme::install(ThemePreference::Dark, cx);
             crate::menus::install(cx);
             let opening = gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
                 cx.new(|cx| AppView::new(window, cx))

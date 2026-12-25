@@ -5566,6 +5566,7 @@ dependencies = [
  "gpui-kit",
  "gpui_platform",
  "log",
+ "serde_json",
 ]
 
 [[package]]

@@ -6,7 +6,8 @@ use gpui_kit::px;
 use gpui_kit::{Context, InteractiveElement as _, IntoElement, ParentElement as _, Render, Styled as _, Window, div};
 
 use super::{AppView, KEY_CONTEXT};
-use crate::menus::About;
+use crate::menus::{About, UseDarkTheme, UseLightTheme, UseSystemTheme};
+use crate::theme::ThemePreference;
 
 /// Height of the menu bar in the window.
 #[cfg(target_os = "windows")]
@@ -19,6 +20,9 @@ impl Render for AppView {
             .key_context(KEY_CONTEXT)
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(|_, _: &About, window, cx| Self::show_about(window, cx)))
+            .on_action(cx.listener(|view, _: &UseSystemTheme, _, cx| view.set_theme(ThemePreference::System, cx)))
+            .on_action(cx.listener(|view, _: &UseLightTheme, _, cx| view.set_theme(ThemePreference::Light, cx)))
+            .on_action(cx.listener(|view, _: &UseDarkTheme, _, cx| view.set_theme(ThemePreference::Dark, cx)))
             .size_full()
             .flex()
             .flex_col()

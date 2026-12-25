@@ -1,7 +1,7 @@
 //! The Playlist Formatter desktop app: views, edits, and saves DJ playlists.
 //!
 //! This file parses the command line and opens the main window.
-//! `app` holds the main view, and `menus` the actions with their shortcuts and the menu bar.
+//! `app` holds the main view, `menus` the actions with their shortcuts and the menu bar, and `theme` the colors.
 
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
@@ -14,6 +14,7 @@ mod menus;
 mod snapshot;
 #[cfg(test)]
 mod test_helpers;
+mod theme;
 
 use clap::Parser;
 use gpui_kit::{
@@ -22,6 +23,7 @@ use gpui_kit::{
 use log::LevelFilter;
 
 use crate::app::{APP_TITLE, AppView};
+use crate::theme::ThemePreference;
 
 /// Window size on a display that has room for it.
 const DEFAULT_WINDOW_SIZE: Size<Pixels> = size(px(1200.0), px(800.0));
@@ -51,6 +53,7 @@ fn main() {
         .with_assets(gpui_kit::assets::Assets)
         .run(move |cx: &mut App| {
             gpui_kit::init(cx);
+            theme::install(ThemePreference::default(), cx);
             menus::install(cx);
             open_main_window(cx);
             cx.activate(true);

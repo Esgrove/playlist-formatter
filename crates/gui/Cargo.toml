@@ -19,6 +19,7 @@ log.workspace = true
 
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }
+serde_json.workspace = true
 
 [build-dependencies]
 build-info.workspace = true
