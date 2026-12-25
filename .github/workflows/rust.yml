@@ -12,6 +12,7 @@ on:
       - "Cargo.lock"
       - "**/Cargo.toml"
       - "clippy.toml"
+      - "assets/**"
       - "crates/core/tests/files/**"
   pull_request:
     paths:
@@ -22,12 +23,16 @@ on:
       - "Cargo.lock"
       - "**/Cargo.toml"
       - "clippy.toml"
+      - "assets/**"
       - "crates/core/tests/files/**"
 
 # Cancel previous runs for PRs but not pushes to main
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.sha }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -37,6 +42,7 @@ env:
 
 jobs:
   build:
+    timeout-minutes: 60
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
@@ -61,10 +67,20 @@ jobs:
       - name: Build
         run: cargo build --locked ${{ env.PACKAGES }}
 
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+
       - name: Run tests
-        run: cargo test --locked ${{ env.PACKAGES }} --no-fail-fast
+        run: cargo nextest run --locked ${{ env.PACKAGES }} --no-fail-fast
+
+      # nextest does not run doc tests
+      - name: Run doc tests
+        run: cargo test --locked ${{ env.PACKAGES }} --doc
 
   lint:
+    timeout-minutes: 45
     strategy:
       matrix:
         # Run clippy on every platform so platform-gated code such as the Windows save directory is linted
