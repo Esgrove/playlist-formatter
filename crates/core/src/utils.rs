@@ -12,7 +12,6 @@ use jiff::civil::{Date, DateTime, Time};
 use regex::Regex;
 use strum::IntoEnumIterator;
 
-use super::track::Track;
 use super::types::FileFormat;
 
 /// Placeholder date for the track times of a playlist that has no date.
@@ -98,18 +97,6 @@ pub fn sanitize_file_name(name: &str) -> String {
     }
 }
 
-/// Get total playtime for a list of tracks
-#[must_use]
-pub fn get_total_playtime(tracks: &[Track]) -> Option<SignedDuration> {
-    let mut sum = SignedDuration::ZERO;
-    for track in tracks {
-        if let Some(duration) = track.play_time {
-            sum += duration;
-        }
-    }
-    if sum.is_zero() { None } else { Some(sum) }
-}
-
 /// Format duration as a string either as H:MM:SS or MM:SS depending on the duration.
 #[must_use]
 pub fn formatted_duration(duration: SignedDuration) -> String {
@@ -191,20 +178,6 @@ pub fn dropbox_save_dir() -> Option<PathBuf> {
     path.filter(|p| p.is_dir())
 }
 
-/// Get the longest formatted track playtime length in number of chars.
-#[must_use]
-pub fn get_max_playtime_length(tracks: &[Track]) -> usize {
-    tracks
-        .iter()
-        .map(|t| {
-            formatted_duration(t.play_time.unwrap_or(SignedDuration::ZERO))
-                .chars()
-                .count()
-        })
-        .max()
-        .unwrap_or(0)
-}
-
 /// Get playlist format enum from the file extension.
 ///
 /// # Errors
@@ -237,12 +210,6 @@ fn replace_characters(input: &str, characters: &[char]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_get_total_playtime() {
-        let tracks: Vec<Track> = Vec::new();
-        assert_eq!(get_total_playtime(&tracks), None);
-    }
 
     #[test]
     fn test_formatted_duration() {

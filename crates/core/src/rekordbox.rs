@@ -46,9 +46,6 @@ pub fn read_rekordbox_txt(
     // Remove consecutive duplicates
     tracks.dedup();
 
-    let max_artist_length: usize = tracks.iter().map(Track::artist_length).max().unwrap_or(0);
-    let max_title_length: usize = tracks.iter().map(Track::title_length).max().unwrap_or(0);
-
     Ok(Playlist {
         date,
         file: PathBuf::from(path),
@@ -56,9 +53,5 @@ pub fn read_rekordbox_txt(
         name,
         playlist_type: PlaylistType::Rekordbox,
         tracks,
-        max_artist_length,
-        max_title_length,
-        max_playtime_length: 0,
-        total_duration: None,
     })
 }

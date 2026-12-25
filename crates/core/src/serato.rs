@@ -32,10 +32,6 @@ pub fn read_serato_csv(path: &Path, data: &[BTreeMap<String, String>]) -> anyhow
         .map_or_else(String::new, |stem| stem.to_string_lossy().to_string());
     let (playlist_name, playlist_date) = resolve_playlist_name_and_date(info_row, file_name);
     let tracks = parse_serato_tracks_from_data(data, playlist_date);
-    let total_duration = utils::get_total_playtime(&tracks);
-    let max_artist_length: usize = tracks.iter().map(Track::artist_length).max().unwrap_or(0);
-    let max_title_length: usize = tracks.iter().map(Track::title_length).max().unwrap_or(0);
-    let max_playtime_length: usize = utils::get_max_playtime_length(&tracks);
 
     Ok(Playlist {
         date: playlist_date,
@@ -44,10 +40,6 @@ pub fn read_serato_csv(path: &Path, data: &[BTreeMap<String, String>]) -> anyhow
         name: playlist_name,
         playlist_type: PlaylistType::Serato,
         tracks,
-        max_artist_length,
-        max_title_length,
-        max_playtime_length,
-        total_duration,
     })
 }
 
@@ -71,10 +63,6 @@ pub fn read_serato_txt(
     let info_row = playlist_rows.first().context("Serato TXT has no playlist info row")?;
     let (name, date) = resolve_playlist_name_and_date(info_row, name);
     let tracks = parse_serato_tracks_from_data(playlist_rows, date);
-    let total_duration = utils::get_total_playtime(&tracks);
-    let max_artist_length: usize = tracks.iter().map(Track::artist_length).max().unwrap_or(0);
-    let max_title_length: usize = tracks.iter().map(Track::title_length).max().unwrap_or(0);
-    let max_playtime_length: usize = utils::get_max_playtime_length(&tracks);
 
     Ok(Playlist {
         date,
@@ -83,10 +71,6 @@ pub fn read_serato_txt(
         name,
         playlist_type: PlaylistType::Serato,
         tracks,
-        max_artist_length,
-        max_title_length,
-        max_playtime_length,
-        total_duration,
     })
 }
 

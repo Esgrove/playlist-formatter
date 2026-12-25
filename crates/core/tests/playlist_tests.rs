@@ -389,7 +389,7 @@ fn serato_csv_crossing_midnight() -> anyhow::Result<()> {
     assert_eq!(after.end_time, Some(next_day.at(0, 5, 30, 0)));
     assert_eq!(after.play_time, Some(SignedDuration::from_secs(210)));
 
-    assert_eq!(playlist.total_duration, Some(SignedDuration::from_secs(630)));
+    assert_eq!(playlist.total_duration(), Some(SignedDuration::from_secs(630)));
     Ok(())
 }
 
@@ -563,7 +563,32 @@ fn formatted_csv_play_times() -> anyhow::Result<()> {
     let play_times: Vec<Option<SignedDuration>> = playlist.tracks.iter().map(|track| track.play_time).collect();
     let expected_play_times: Vec<Option<SignedDuration>> = expected.iter().copied().map(Some).collect();
     assert_eq!(play_times, expected_play_times);
-    assert_eq!(playlist.total_duration, Some(expected.iter().copied().sum()));
+    assert_eq!(playlist.total_duration(), Some(expected.iter().copied().sum()));
+    Ok(())
+}
+
+#[test]
+fn totals_and_column_widths_follow_the_tracks() {
+    colored::control::set_override(false);
+    let mut playlist = serato_csv_playlist();
+    playlist.tracks.truncate(1);
+    playlist.tracks[0].artist = "An artist name longer than any other".to_string();
+    playlist.tracks[0].play_time = Some(SignedDuration::from_hours(2));
+    assert_eq!(playlist.total_duration(), Some(SignedDuration::from_hours(2)));
+    let table = playlist.format_pretty_playlist();
+    let widths: Vec<usize> = table.lines().map(|line| line.chars().count()).collect();
+    assert_eq!(widths, [widths[0]; 4], "{table}");
+
+    playlist.tracks.clear();
+    assert_eq!(playlist.total_duration(), None);
+}
+
+#[test]
+fn play_times_too_large_to_add_up_have_no_total() -> anyhow::Result<()> {
+    let csv = "Artist,,Title,Playtime\nA,-,B,2500000000000000:00:00\nC,-,D,2500000000000000:00:00\n";
+    let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("long.csv"))?;
+    assert!(playlist.tracks.iter().all(|track| track.play_time.is_some()));
+    assert_eq!(playlist.total_duration(), None);
     Ok(())
 }
 
@@ -590,7 +615,7 @@ fn formatted_csv_round_trip() -> anyhow::Result<()> {
         assert_eq!(read.start_time, written.start_time, "{read}");
         assert_eq!(read.end_time, written.end_time, "{read}");
     }
-    assert_eq!(formatted.total_duration, original.total_duration);
+    assert_eq!(formatted.total_duration(), original.total_duration());
     Ok(())
 }
 
@@ -615,7 +640,7 @@ fn formatted_csv_round_trip_keeps_tracks_with_missing_names() -> anyhow::Result<
     let formatted = Playlist::new(&output)?;
     let names = |playlist: &Playlist| playlist.tracks.iter().map(ToString::to_string).collect::<Vec<_>>();
     assert_eq!(names(&formatted), names(&original));
-    assert_eq!(formatted.total_duration, original.total_duration);
+    assert_eq!(formatted.total_duration(), original.total_duration());
     Ok(())
 }
 
@@ -638,7 +663,7 @@ fn serato_csv_with_overlapping_tracks() -> anyhow::Result<()> {
     assert_eq!(playlist.tracks.len(), track_rows.len());
     assert_eq!(play_times.len(), track_rows.len() - 1);
     assert_eq!(playlist.tracks.last().unwrap().play_time, None);
-    assert_eq!(playlist.total_duration, Some(play_times.iter().copied().sum()));
+    assert_eq!(playlist.total_duration(), Some(play_times.iter().copied().sum()));
     Ok(())
 }
 

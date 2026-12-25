@@ -35,16 +35,8 @@ pub struct Playlist {
     pub name: String,
     /// DJ software the playlist comes from.
     pub playlist_type: PlaylistType,
-    /// Sum of the track play times, when any track has one.
-    pub total_duration: Option<SignedDuration>,
     /// Played tracks in order, with consecutive duplicates merged.
     pub tracks: Vec<Track>,
-    /// Longest artist name in characters, for aligning the printed columns.
-    pub max_artist_length: usize,
-    /// Longest track title in characters, for aligning the printed columns.
-    pub max_title_length: usize,
-    /// Longest formatted play time in characters, zero when no track has a play time.
-    pub max_playtime_length: usize,
 }
 
 /// Options for saving a playlist to a file.
@@ -206,6 +198,17 @@ impl Playlist {
         }
     }
 
+    /// Get the sum of the track play times,
+    /// or `None` when no track has one or the sum is too large to represent.
+    #[must_use]
+    pub fn total_duration(&self) -> Option<SignedDuration> {
+        self.tracks
+            .iter()
+            .filter_map(|track| track.play_time)
+            .try_fold(SignedDuration::ZERO, |total, play_time| total.checked_add(play_time))
+            .filter(|total| !total.is_zero())
+    }
+
     /// Print playlist information (but not the tracks themselves)
     pub fn print_info(&self) {
         println!("Playlist: {}", self.name.green());
@@ -220,7 +223,7 @@ impl Playlist {
             )
         );
         print!("Tracks: {}", self.tracks.len());
-        if let Some(duration) = self.total_duration {
+        if let Some(duration) = self.total_duration() {
             print!(", Total duration: {}", utils::formatted_duration(duration));
             // Calculate average only if we have tracks
             if let Ok(track_count) = i64::try_from(self.tracks.len())
@@ -259,16 +262,20 @@ impl Playlist {
     #[must_use]
     pub fn format_pretty_playlist(&self) -> String {
         let index_width = self.tracks.len().to_string().chars().count();
-        let has_playtime = self.max_playtime_length > 0;
-        let playtime_width = max(self.max_playtime_length, "PLAYTIME".chars().count());
+        let artist_width = self.tracks.iter().map(Track::artist_length).max().unwrap_or(0);
+        let title_width = self.tracks.iter().map(Track::title_length).max().unwrap_or(0);
+        let play_times: Vec<String> = self
+            .tracks
+            .iter()
+            .map(|track| track.play_time.map_or_else(String::new, utils::formatted_duration))
+            .collect();
+        let longest_playtime = play_times.iter().map(|text| text.chars().count()).max().unwrap_or(0);
+        let has_playtime = longest_playtime > 0;
+        let playtime_width = max(longest_playtime, "PLAYTIME".chars().count());
 
         let mut header = format!(
             "{:<index_width$}   {:<artist_width$}   {:<title_width$}",
-            "#",
-            "ARTIST",
-            "TITLE",
-            artist_width = self.max_artist_length,
-            title_width = self.max_title_length,
+            "#", "ARTIST", "TITLE",
         );
         if has_playtime {
             header = format!("{header}   {:>playtime_width$}", "PLAYTIME");
@@ -278,17 +285,14 @@ impl Playlist {
         let header = header.trim_end().to_string();
 
         let mut lines = vec![header.bold().to_string(), divider.clone()];
-        for (index, track) in self.tracks.iter().enumerate() {
+        for (index, (track, playtime)) in self.tracks.iter().zip(&play_times).enumerate() {
             let mut line = format!(
                 "{:>0index_width$}   {:<artist_width$}   {:<title_width$}",
                 index + 1,
                 track.artist,
                 track.title,
-                artist_width = self.max_artist_length,
-                title_width = self.max_title_length,
             );
             if has_playtime {
-                let playtime = track.play_time.map_or_else(String::new, utils::formatted_duration);
                 line = format!("{line}   {}", format!("{playtime:>playtime_width$}").green());
             }
             lines.push(line.trim_end().to_string());
@@ -418,7 +422,7 @@ impl Playlist {
             ])?;
         }
         // Add total duration
-        if let Some(t) = self.total_duration {
+        if let Some(t) = self.total_duration() {
             writer.write_record([
                 String::new(),
                 String::new(),
@@ -481,7 +485,7 @@ impl Playlist {
         }
 
         // Add total duration at the end
-        if let Some(total) = self.total_duration {
+        if let Some(total) = self.total_duration() {
             let total_row = RowNum::try_from(self.tracks.len() + 1)?;
             sheet.write_number_with_format(total_row, 3, utils::excel_duration(total), &duration_format)?;
         }

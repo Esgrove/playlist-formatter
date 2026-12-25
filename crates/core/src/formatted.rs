@@ -43,10 +43,6 @@ pub fn read_formatted_csv(path: &Path, data: &[BTreeMap<String, String>]) -> Pla
             .find_map(|track| track.start_time)
             .filter(|start| start.date() != utils::PLACEHOLDER_DATE)
     });
-    let total_duration = utils::get_total_playtime(&tracks);
-    let max_artist_length: usize = tracks.iter().map(Track::artist_length).max().unwrap_or(0);
-    let max_title_length: usize = tracks.iter().map(Track::title_length).max().unwrap_or(0);
-    let max_playtime_length: usize = utils::get_max_playtime_length(&tracks);
 
     Playlist {
         date: playlist_date,
@@ -55,10 +51,6 @@ pub fn read_formatted_csv(path: &Path, data: &[BTreeMap<String, String>]) -> Pla
         name: playlist_name,
         playlist_type: PlaylistType::Formatted,
         tracks,
-        max_artist_length,
-        max_title_length,
-        max_playtime_length,
-        total_duration,
     }
 }
 
