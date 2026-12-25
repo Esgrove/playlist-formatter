@@ -5559,6 +5559,7 @@ dependencies = [
 name = "playlist-formatter-gui"
 version = "3.0.0"
 dependencies = [
+ "anyhow",
  "build-info",
  "clap",
  "cli-tools-common",
@@ -5568,6 +5569,7 @@ dependencies = [
  "gpui-kit",
  "gpui_platform",
  "log",
+ "playlist-formatter",
  "serde",
  "serde_json",
 ]

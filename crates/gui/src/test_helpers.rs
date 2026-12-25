@@ -4,7 +4,10 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use cli_tools_common::test_support::TempTree;
-use gpui_kit::{Action, AnyWindowHandle, AppContext as _, Entity, TestAppContext, WindowOptions};
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{Action, AnyWindowHandle, App, AppContext as _, Entity, TestAppContext, Window, WindowOptions};
+
+use playlist_formatter::playlist::Playlist;
 
 use crate::app::AppView;
 use crate::settings::SettingsFile;
@@ -12,6 +15,13 @@ use crate::theme::ThemePreference;
 
 /// Path of the settings in the files of a test.
 pub const SETTINGS_FILE: &str = "data/gui-settings.json";
+
+/// A formatted playlist with three tracks.
+pub const PLAYLIST: &str = "Artist,,Title,Time,Playtime,Start time
+Daft Punk,-,Around the World,0:00:00,0:07:09,22:00:00
+Moloko,-,Sing It Back,0:07:09,0:04:51,22:07:09
+Stardust,-,Music Sounds Better With You,0:12:00,0:06:43,22:12:00
+";
 
 /// The main window with its view.
 pub struct TestApp {
@@ -45,9 +55,38 @@ impl TestApp {
         Self { window, view, files }
     }
 
+    /// Open the main window with a playlist that has the given content.
+    pub fn open_playlist(content: &str, cx: &mut TestAppContext) -> Self {
+        let app = Self::open(cx);
+        let path = app.files.file_with("set 24.12.2024.csv", content);
+        app.update(cx, |window, cx| {
+            app.view.update(cx, |view, cx| view.open_file(path, window, cx));
+        });
+        app
+    }
+
     /// Send an action to the focused element, as the menus and shortcuts do.
     pub fn dispatch(&self, action: impl Action, cx: &mut TestAppContext) {
         cx.dispatch_action(self.window, action);
         cx.run_until_parked();
+    }
+
+    /// Get a copy of the open playlist.
+    pub fn playlist(&self, cx: &TestAppContext) -> Playlist {
+        self.view
+            .read_with(cx, |view, cx| view.playlist(cx).cloned())
+            .expect("a playlist is open")
+    }
+
+    /// Draw the window and run some steps in it, then wait until everything they started is done.
+    pub fn update<R>(&self, cx: &mut TestAppContext, steps: impl FnOnce(&mut Window, &mut App) -> R) -> R {
+        let result = cx
+            .update_window(self.window, |_, window, cx| {
+                window.render_frame(cx);
+                steps(window, cx)
+            })
+            .expect("the window is open");
+        cx.run_until_parked();
+        result
     }
 }

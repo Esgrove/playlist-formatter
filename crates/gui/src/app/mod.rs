@@ -1,15 +1,20 @@
 //! The main view: the window content and the handlers of the application actions.
 
+mod files;
+mod message;
 mod render;
 #[cfg(test)]
 mod tests;
 
 #[cfg(target_os = "windows")]
-use gpui_kit::Entity;
-#[cfg(target_os = "windows")]
 use gpui_kit::component::menu::AppMenuBar;
-use gpui_kit::{App, Context, FocusHandle, Focusable, PromptLevel, Subscription, Window, WindowBounds};
+use gpui_kit::{App, Context, Entity, FocusHandle, Focusable, PromptLevel, Subscription, Task, Window, WindowBounds};
 
+use playlist_formatter::document::PlaylistDocument;
+use playlist_formatter::playlist::Playlist;
+
+use self::message::Message;
+use crate::menus::MenuState;
 use crate::settings::{SettingsFile, WindowSettings};
 use crate::theme::ThemePreference;
 use crate::{menus, theme};
@@ -24,8 +29,16 @@ pub const KEY_CONTEXT: &str = "PlaylistFormatter";
 pub struct AppView {
     /// Focus of the view itself, which has it when no control does, so the shortcuts always work.
     focus_handle: FocusHandle,
+    /// The open playlist.
+    document: Option<Entity<PlaylistDocument>>,
+    /// The task that reads a file to open. Dropping it cancels opening the file.
+    loading: Option<Task<()>>,
+    /// The message in the message bar.
+    message: Option<Message>,
     /// The settings and their file.
     settings: SettingsFile,
+    /// The state that the menus show now.
+    menu_state: MenuState,
     /// Follow the system appearance and the window size, and save the settings when the app quits.
     _subscriptions: [Subscription; 3],
     /// The menu bar in the window, since Windows has no native one.
@@ -42,7 +55,6 @@ impl AppView {
             window.dispatch_action(Box::new(menus::Quit), cx);
             false
         });
-        menus::set_menus(settings.settings.theme, cx);
         let subscriptions = [
             cx.observe_window_appearance(window, |view, _, cx| theme::apply(view.settings.settings.theme, cx)),
             cx.observe_window_bounds(window, |view, window, _| view.remember_window_size(window)),
@@ -51,13 +63,24 @@ impl AppView {
                 async {}
             }),
         ];
-        Self {
+        let view = Self {
             focus_handle,
+            document: None,
+            loading: None,
+            message: None,
+            menu_state: MenuState::default(),
             settings,
             _subscriptions: subscriptions,
             #[cfg(target_os = "windows")]
             menu_bar: AppMenuBar::new(cx),
-        }
+        };
+        menus::set_menus(&view.menu_state, cx);
+        view
+    }
+
+    /// Get the open playlist.
+    pub fn playlist<'a>(&self, cx: &'a App) -> Option<&'a Playlist> {
+        self.document.as_ref().map(|document| document.read(cx).playlist())
     }
 
     /// Change the theme.
@@ -65,7 +88,7 @@ impl AppView {
         self.settings.settings.theme = theme;
         self.settings.save();
         theme::apply(theme, cx);
-        self.update_menus(cx);
+        cx.notify();
     }
 
     /// Remember the window size, which is saved when the app quits.
@@ -79,11 +102,18 @@ impl AppView {
         });
     }
 
-    /// Update the menus after a change to something they show.
-    fn update_menus(&self, cx: &mut Context<Self>) {
-        menus::set_menus(self.settings.settings.theme, cx);
-        #[cfg(target_os = "windows")]
-        self.menu_bar.update(cx, AppMenuBar::reload);
+    /// Update the menus when something they show has changed.
+    fn update_menus(&mut self, cx: &mut Context<Self>) {
+        let state = MenuState {
+            theme: self.settings.settings.theme,
+            recent_files: self.settings.settings.recent_files.clone(),
+        };
+        if state != self.menu_state {
+            menus::set_menus(&state, cx);
+            self.menu_state = state;
+            #[cfg(target_os = "windows")]
+            self.menu_bar.update(cx, AppMenuBar::reload);
+        }
     }
 
     /// Show the version and build information.

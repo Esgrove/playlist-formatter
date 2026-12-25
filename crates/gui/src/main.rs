@@ -18,6 +18,9 @@ mod snapshot;
 mod test_helpers;
 mod theme;
 
+use std::env;
+use std::path::{self, PathBuf};
+
 use clap::Parser;
 use gpui_kit::{
     AnyWindowHandle, App, AppContext as _, Bounds, Pixels, Size, TitlebarOptions, WindowBounds, WindowOptions, px, size,
@@ -40,16 +43,23 @@ struct Args {
     /// Log level
     #[arg(short, long, value_name = "LEVEL", default_value = "info")]
     log: LevelFilter,
+
+    /// Playlist file to open
+    file: Option<PathBuf>,
 }
 
 /// Parse the arguments and run the app until its window closes.
 fn main() {
-    let args = Args::parse();
+    // macOS can pass a process serial number to an app that is launched from the Finder
+    let arguments = env::args_os().filter(|argument| !argument.to_string_lossy().starts_with("-psn_"));
+    let args = Args::parse_from(arguments);
     env_logger::Builder::new()
         .filter_level(LevelFilter::Warn)
         .filter_module(env!("CARGO_CRATE_NAME"), args.log)
         .filter_module("playlist_formatter", args.log)
         .init();
+    // The recent files need a path that does not depend on the working directory
+    let file = args.file.map(|file| path::absolute(&file).unwrap_or(file));
 
     gpui_kit::application()
         .with_assets(gpui_kit::assets::Assets)
@@ -58,16 +68,22 @@ fn main() {
             gpui_kit::init(cx);
             theme::install(settings.settings.theme, cx);
             menus::install(cx);
-            open_main_window(settings, cx);
+            open_main_window(settings, file, cx);
             cx.activate(true);
         });
 }
 
-/// Open the main window, and quit the app when it closes or cannot be opened.
-fn open_main_window(settings: SettingsFile, cx: &mut App) {
+/// Open the main window with the given playlist file, and quit the app when it closes or cannot be opened.
+fn open_main_window(settings: SettingsFile, file: Option<PathBuf>, cx: &mut App) {
     let options = window_options(settings.settings.window, cx);
     let opening = gpui_kit::open_window(options, cx, move |window, cx| {
-        cx.new(|cx| AppView::new(settings, window, cx))
+        cx.new(|cx| {
+            let mut view = AppView::new(settings, window, cx);
+            if let Some(file) = file {
+                view.open_file(file, window, cx);
+            }
+            view
+        })
     });
     // The window opens asynchronously, so the rest of the setup waits for it
     cx.spawn(async move |cx| {

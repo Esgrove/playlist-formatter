@@ -1,11 +1,12 @@
 //! Tests that drive the real view in a headless window.
 
 use gpui_kit::component::Theme;
+use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{AppContext as _, Focusable as _, TestAppContext, px, size};
 
-use crate::menus::{About, UseDarkTheme, UseLightTheme};
+use crate::menus::{About, OpenFile, OpenRecentFile, UseDarkTheme, UseLightTheme};
 use crate::settings::SettingsFile;
-use crate::test_helpers::{SETTINGS_FILE, TestApp};
+use crate::test_helpers::{PLAYLIST, SETTINGS_FILE, TestApp};
 use crate::theme::ThemePreference;
 
 #[gpui_kit::test]
@@ -48,4 +49,47 @@ fn quitting_saves_the_window_size(cx: &TestAppContext) {
     let window = SettingsFile::load_from(app.files.join(SETTINGS_FILE)).settings.window;
     let window = window.expect("the window size was saved");
     assert_eq!((window.width, window.height, window.maximized), (1000.0, 640.0, false));
+}
+
+#[gpui_kit::test]
+fn choosing_a_file_opens_it(cx: &mut TestAppContext) {
+    let app = TestApp::open(cx);
+    let path = app.files.file_with("set 24.12.2024.csv", PLAYLIST);
+    app.dispatch(OpenFile, cx);
+    cx.simulate_path_prompt_response(|_| Some(vec![path.clone()]));
+    cx.run_until_parked();
+
+    assert_eq!(app.playlist(cx).tracks.len(), 3);
+    let saved = SettingsFile::load_from(app.files.join(SETTINGS_FILE)).settings;
+    assert_eq!(saved.recent_files, [path]);
+}
+
+#[gpui_kit::test]
+fn cancelling_the_file_dialog_changes_nothing(cx: &mut TestAppContext) {
+    let app = TestApp::open(cx);
+    app.dispatch(OpenFile, cx);
+    cx.simulate_path_prompt_response(|_| None);
+    cx.run_until_parked();
+    app.view.read_with(cx, |view, _| {
+        assert!(view.document.is_none());
+        assert_eq!(view.message, None);
+    });
+}
+
+#[gpui_kit::test]
+fn failing_to_open_keeps_the_playlist_and_shows_every_cause(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(PLAYLIST, cx);
+    let missing = app.files.join("missing.csv");
+    app.dispatch(OpenRecentFile(missing.clone()), cx);
+
+    app.view.read_with(cx, |view, _| {
+        let message = view.message.as_ref().unwrap();
+        assert!(message.is_error);
+        assert!(message.text.contains("missing.csv"), "{}", message.text);
+        assert!(!view.settings.settings.recent_files.contains(&missing));
+    });
+    assert_eq!(app.playlist(cx).tracks.len(), 3);
+
+    app.update(cx, |window, cx| window.click("close-message", cx));
+    app.view.read_with(cx, |view, _| assert_eq!(view.message, None));
 }

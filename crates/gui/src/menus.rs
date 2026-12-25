@@ -3,6 +3,8 @@
 //! The main view handles most actions, so they work the same from the menu bar, the shortcuts, and the toolbar.
 //! Shortcuts use Command on macOS and Control on Windows.
 
+use std::path::PathBuf;
+
 #[cfg(target_os = "windows")]
 use gpui_kit::base::GlobalState;
 use gpui_kit::{App, KeyBinding, Menu, MenuItem, SystemMenuType};
@@ -38,6 +40,10 @@ unit_actions!(
     Quit,
     /// Shows the version and build information.
     About,
+    /// Asks for a playlist file and opens it.
+    OpenFile,
+    /// Forgets the recently opened files.
+    ClearRecentFiles,
     /// Follows the light or dark appearance of the system.
     UseSystemTheme,
     /// Uses the light theme.
@@ -46,13 +52,30 @@ unit_actions!(
     UseDarkTheme,
 );
 
+/// Opens a file from the recent files.
+#[derive(Debug, Clone, Default, PartialEq, Eq, gpui_kit::Action)]
+#[action(namespace = playlist_formatter, no_json)]
+pub struct OpenRecentFile(pub PathBuf);
+
+/// What the menus show of the state of the app.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MenuState {
+    /// The theme with the check mark.
+    pub theme: ThemePreference,
+    /// The files in the Open Recent menu.
+    pub recent_files: Vec<PathBuf>,
+}
+
 /// Bind the shortcuts. The main view sets the menu bar, since the menus show its state.
 pub fn install(cx: &mut App) {
     cx.on_action(|_: &Quit, cx: &mut App| cx.quit());
-    cx.bind_keys([KeyBinding::new(primary!("q"), Quit, None)]);
+    cx.bind_keys([
+        KeyBinding::new(primary!("q"), Quit, None),
+        KeyBinding::new(primary!("o"), OpenFile, None),
+    ]);
 }
 
-/// Build the menu bar, with a check mark on the theme in use.
+/// Build the menu bar for the given state.
 ///
 /// macOS has the application menu, and other platforms have About and Quit in the other menus.
 #[cfg_attr(
@@ -62,7 +85,7 @@ pub fn install(cx: &mut App) {
         reason = "only Windows changes the app, to give the menus to the menu bar in the window"
     )
 )]
-pub fn set_menus(theme: ThemePreference, cx: &mut App) {
+pub fn set_menus(state: &MenuState, cx: &mut App) {
     let mut menus = Vec::new();
     if cfg!(target_os = "macos") {
         menus.push(Menu::new(APP_TITLE).items([
@@ -72,13 +95,19 @@ pub fn set_menus(theme: ThemePreference, cx: &mut App) {
             MenuItem::separator(),
             MenuItem::action(format!("Quit {APP_TITLE}"), Quit),
         ]));
-    } else {
-        menus.push(Menu::new("File").items([MenuItem::action("Quit", Quit)]));
     }
+    let mut file_items = vec![
+        MenuItem::action("Open...", OpenFile),
+        MenuItem::submenu(recent_files_menu(&state.recent_files)),
+    ];
+    if !cfg!(target_os = "macos") {
+        file_items.extend([MenuItem::separator(), MenuItem::action("Quit", Quit)]);
+    }
+    menus.push(Menu::new("File").items(file_items));
     menus.push(Menu::new("View").items([MenuItem::submenu(Menu::new("Theme").items([
-        MenuItem::action("System", UseSystemTheme).checked(theme == ThemePreference::System),
-        MenuItem::action("Light", UseLightTheme).checked(theme == ThemePreference::Light),
-        MenuItem::action("Dark", UseDarkTheme).checked(theme == ThemePreference::Dark),
+        MenuItem::action("System", UseSystemTheme).checked(state.theme == ThemePreference::System),
+        MenuItem::action("Light", UseLightTheme).checked(state.theme == ThemePreference::Light),
+        MenuItem::action("Dark", UseDarkTheme).checked(state.theme == ThemePreference::Dark),
     ]))]));
     if !cfg!(target_os = "macos") {
         menus.push(Menu::new("Help").items([MenuItem::action(format!("About {APP_TITLE}"), About)]));
@@ -89,4 +118,21 @@ pub fn set_menus(theme: ThemePreference, cx: &mut App) {
         let menus = cx.get_menus().unwrap_or_default();
         GlobalState::global_mut(cx).set_app_menus(menus);
     }
+}
+
+/// Build the menu of the recent files.
+fn recent_files_menu(files: &[PathBuf]) -> Menu {
+    let menu = Menu::new("Open Recent");
+    if files.is_empty() {
+        return menu.items([MenuItem::action("No Recent Files", ClearRecentFiles).disabled(true)]);
+    }
+    let file_items = files.iter().map(|path| {
+        let name = path.file_name().unwrap_or(path.as_os_str()).to_string_lossy();
+        MenuItem::action(name.into_owned(), OpenRecentFile(path.clone()))
+    });
+    let clear_items = [
+        MenuItem::separator(),
+        MenuItem::action("Clear Recent Files", ClearRecentFiles),
+    ];
+    menu.items(file_items.chain(clear_items))
 }

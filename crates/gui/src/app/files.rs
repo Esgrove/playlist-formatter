@@ -1,0 +1,106 @@
+//! Opening playlist files from the file dialog, a drop, the recent files, and the command line.
+
+use std::path::{Path, PathBuf};
+
+use anyhow::Context as _;
+use gpui_kit::{AppContext as _, Context, ExternalPaths, PathPromptOptions, Window};
+
+use playlist_formatter::document::PlaylistDocument;
+use playlist_formatter::playlist::Playlist;
+
+use super::{APP_TITLE, AppView, Message};
+
+impl AppView {
+    /// Open the dropped file.
+    pub(super) fn drop_files(&mut self, dropped: &ExternalPaths, window: &Window, cx: &Context<Self>) {
+        self.open_first(dropped.paths(), window, cx);
+    }
+
+    /// Read a playlist in the background and show it.
+    ///
+    /// The current playlist stays open when the file cannot be read.
+    /// Opening another file before this one is ready replaces it.
+    pub fn open_file(&mut self, path: PathBuf, window: &Window, cx: &Context<Self>) {
+        let reading = cx.background_spawn({
+            let path = path.clone();
+            async move { Playlist::new(&path) }
+        });
+        self.loading = Some(cx.spawn_in(window, async move |view, cx| {
+            let playlist = reading.await;
+            let _ = view.update_in(cx, |view, window, cx| {
+                view.loading = None;
+                match playlist.with_context(|| format!("Failed to open {}", path.display())) {
+                    Ok(playlist) => view.show_playlist(playlist, window, cx),
+                    Err(error) => {
+                        view.settings.settings.remove_recent_file(&path);
+                        view.settings.save();
+                        view.show_error(&error, cx);
+                    }
+                }
+            });
+        }));
+    }
+
+    /// Forget the recently opened files.
+    pub(super) fn clear_recent_files(&mut self, cx: &mut Context<Self>) {
+        self.settings.settings.recent_files.clear();
+        self.settings.save();
+        cx.notify();
+    }
+
+    /// Put a file first in the list of recent files, and in that of the system.
+    pub(super) fn remember_file(&mut self, path: &Path, cx: &Context<Self>) {
+        self.settings.settings.add_recent_file(path);
+        self.settings.save();
+        cx.add_recent_document(path);
+    }
+
+    /// Show the document in the title bar.
+    pub(super) fn update_title(&self, window: &mut Window, cx: &Context<Self>) {
+        let Some(playlist) = self.playlist(cx) else {
+            return;
+        };
+        window.set_window_title(&format!("{} - {APP_TITLE}", playlist.name));
+        window.set_document_path(Some(&playlist.file));
+    }
+
+    /// Ask for a playlist file and open it.
+    pub(super) fn choose_file(window: &Window, cx: &Context<Self>) {
+        let answer = cx.prompt_for_paths(PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some("Open".into()),
+        });
+        cx.spawn_in(window, async move |view, cx| {
+            let answer = answer.await;
+            // The view is gone when the window closed while the dialog was open
+            let _ = view.update_in(cx, |view, window, cx| match answer {
+                Ok(Ok(Some(paths))) => view.open_first(&paths, window, cx),
+                Ok(Err(error)) => view.show_error(&error.context("Failed to show the file dialog"), cx),
+                Ok(Ok(None)) | Err(_) => {}
+            });
+        })
+        .detach();
+    }
+
+    /// Open the first of the given files, since the app shows one playlist at a time.
+    fn open_first(&mut self, paths: &[PathBuf], window: &Window, cx: &Context<Self>) {
+        if let Some(path) = paths.first() {
+            self.open_file(path.clone(), window, cx);
+        }
+    }
+
+    /// Show a playlist that was read from a file.
+    fn show_playlist(&mut self, playlist: Playlist, window: &mut Window, cx: &mut Context<Self>) {
+        self.message = playlist
+            .tracks
+            .is_empty()
+            .then(|| Message::warning("The playlist has no tracks".to_string()));
+        self.remember_file(&playlist.file, cx);
+        let document = cx.new(|_| PlaylistDocument::new(playlist));
+        self.document = Some(document);
+        self.update_title(window, cx);
+        cx.notify();
+    }
+}

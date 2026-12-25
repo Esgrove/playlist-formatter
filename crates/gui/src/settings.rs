@@ -1,4 +1,4 @@
-//! Preferences of the app that persist between launches: the theme and the window size.
+//! Preferences of the app that persist between launches: the theme, the window size, and the recent files.
 //!
 //! They are stored as JSON in the user data directory,
 //! or in the directory that the `PLAYFMT_DATA_DIR` environment variable names.
@@ -25,6 +25,9 @@ const SETTINGS_FILE_NAME: &str = "gui-settings.json";
 /// Suffix of the backup of an unreadable settings file.
 const INVALID_SUFFIX: &str = ".invalid";
 
+/// Most recent files to remember.
+const MAXIMUM_RECENT_FILES: usize = 10;
+
 /// The settings with the file that stores them.
 #[derive(Debug, Default)]
 pub struct SettingsFile {
@@ -42,6 +45,8 @@ pub struct Settings {
     pub theme: ThemePreference,
     /// Size of the window when the app last closed.
     pub window: Option<WindowSettings>,
+    /// Files opened or saved lately, the latest first.
+    pub recent_files: Vec<PathBuf>,
 }
 
 /// Size of the main window.
@@ -95,6 +100,20 @@ impl SettingsFile {
     }
 }
 
+impl Settings {
+    /// Put a file first in the recent files, and drop the oldest one when there are too many.
+    pub fn add_recent_file(&mut self, path: &Path) {
+        self.remove_recent_file(path);
+        self.recent_files.insert(0, path.to_path_buf());
+        self.recent_files.truncate(MAXIMUM_RECENT_FILES);
+    }
+
+    /// Remove a file from the recent files.
+    pub fn remove_recent_file(&mut self, path: &Path) {
+        self.recent_files.retain(|recent| recent != path);
+    }
+}
+
 /// Get the directory that holds the data of the app.
 fn data_directory() -> Option<PathBuf> {
     env::var_os(DATA_DIRECTORY_ENV)
@@ -140,6 +159,7 @@ mod test_settings_file {
             height: 700.5,
             maximized: true,
         });
+        file.settings.add_recent_file(Path::new("set.csv"));
         file.save();
         assert_eq!(SettingsFile::load_from(path).settings, file.settings);
     }
@@ -167,5 +187,31 @@ mod test_settings_file {
     #[test]
     fn settings_without_a_path_are_not_saved() {
         SettingsFile::default().save();
+    }
+}
+
+#[cfg(test)]
+mod test_recent_files {
+    use super::*;
+
+    #[test]
+    fn latest_file_is_first_and_listed_once() {
+        let mut settings = Settings::default();
+        for name in ["first.csv", "second.csv", "first.csv"] {
+            settings.add_recent_file(Path::new(name));
+        }
+        assert_eq!(settings.recent_files, [Path::new("first.csv"), Path::new("second.csv")]);
+        settings.remove_recent_file(Path::new("first.csv"));
+        assert_eq!(settings.recent_files, [Path::new("second.csv")]);
+    }
+
+    #[test]
+    fn oldest_files_are_dropped() {
+        let mut settings = Settings::default();
+        for number in 0..15 {
+            settings.add_recent_file(Path::new(&format!("{number}.csv")));
+        }
+        assert_eq!(settings.recent_files.len(), MAXIMUM_RECENT_FILES);
+        assert_eq!(settings.recent_files.last().unwrap(), Path::new("5.csv"));
     }
 }
