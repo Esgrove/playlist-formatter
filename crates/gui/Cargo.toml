@@ -1,0 +1,31 @@
+[package]
+name = "playlist-formatter-gui"
+description = "Desktop editor for DJ playlists, built on gpui-kit"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[dependencies]
+clap.workspace = true
+env_logger.workspace = true
+gpui = { workspace = true, optional = true }
+gpui-kit.workspace = true
+gpui_platform = { workspace = true, optional = true }
+log.workspace = true
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
+
+[build-dependencies]
+build-info.workspace = true
+
+[features]
+# Saves an image of the window for the README and for checking the layout, see `src/snapshot.rs`.
+snapshot = ["dep:gpui", "dep:gpui_platform"]
+
+[lints]
+workspace = true

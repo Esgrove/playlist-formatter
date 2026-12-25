@@ -96,6 +96,12 @@ parse_args() {
     done
 }
 
+# The desktop app supports only macOS and Windows, so Linux leaves it out.
+PACKAGES=(--workspace)
+if [ "$(uname -s)" = Linux ]; then
+    PACKAGES+=(--exclude playlist-formatter-gui)
+fi
+
 # Run the checks and tests with cargo directly, for when xtask is not installed.
 run_with_cargo() {
     run_command cargo fmt --all --check
@@ -110,14 +116,14 @@ run_with_cargo() {
         fi
     done
     if [ "$LINT" = true ]; then
-        run_command cargo clippy --locked --workspace --all-targets -- -Dwarnings
+        run_command cargo clippy --locked "${PACKAGES[@]}" --all-targets -- -Dwarnings
     fi
     if [ -n "$(command -v cargo-nextest)" ]; then
-        run_command cargo nextest run --locked --workspace
-        run_command cargo test --locked --workspace --doc
+        run_command cargo nextest run --locked "${PACKAGES[@]}"
+        run_command cargo test --locked "${PACKAGES[@]}" --doc
     else
         print_yellow "cargo-nextest not found, running the tests with cargo test"
-        run_command cargo test --locked --workspace
+        run_command cargo test --locked "${PACKAGES[@]}"
     fi
     if [ "$FUZZ" = true ]; then
         run_command bash fuzz.sh
@@ -129,7 +135,7 @@ run_coverage() {
     if [ -n "$(command -v xtask)" ]; then
         run_command xtask coverage
     else
-        run_command cargo llvm-cov nextest --locked --workspace --html
+        run_command cargo llvm-cov nextest --locked "${PACKAGES[@]}" --html
     fi
     print_green "Coverage report: $REPO_ROOT/target/llvm-cov/html/index.html"
 }

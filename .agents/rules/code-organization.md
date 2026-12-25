@@ -24,6 +24,9 @@ These rules apply to first-party Rust sources and shell scripts in playlist-form
 - `crates/cli` holds the `playfmt` binary, with its arguments in `cli.rs`.
   Keep it focused on arguments, logging, and calling the library.
   Reusable helpers belong in the library, never inside a binary.
+- `crates/gui` holds the desktop app, with the main view in `app/`.
+  It draws the state of the library's `PlaylistDocument` and calls it for every edit,
+  so the playlist rules stay in the library and work without a window.
 - The root `Cargo.toml` is a virtual workspace that holds the shared package metadata, dependency versions,
   lints, and profiles. Every crate uses `workspace = true` for these.
 - The `fuzz/` crate is a separate nightly workspace with its own `Cargo.lock`.

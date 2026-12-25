@@ -43,6 +43,9 @@ jobs:
       fail-fast: false
 
     runs-on: ${{ matrix.os }}
+    env:
+      # The desktop app supports only macOS and Windows
+      PACKAGES: --workspace ${{ matrix.os == 'ubuntu-latest' && '--exclude playlist-formatter-gui' || '' }}
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -56,10 +59,10 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Build
-        run: cargo build --locked --workspace
+        run: cargo build --locked ${{ env.PACKAGES }}
 
       - name: Run tests
-        run: cargo test --locked --workspace --no-fail-fast
+        run: cargo test --locked ${{ env.PACKAGES }} --no-fail-fast
 
   lint:
     strategy:
@@ -69,6 +72,9 @@ jobs:
       fail-fast: false
 
     runs-on: ${{ matrix.os }}
+    env:
+      # The desktop app supports only macOS and Windows
+      PACKAGES: --workspace ${{ matrix.os == 'ubuntu-latest' && '--exclude playlist-formatter-gui' || '' }}
     steps:
       - name: Check out source repository
         uses: actions/checkout@v7
@@ -89,4 +95,4 @@ jobs:
       - name: Lint
         # Exit non-zero if there are any warnings
         # https://doc.rust-lang.org/stable/clippy/usage.html
-        run: cargo clippy --locked --workspace --all-targets -- -Dwarnings
+        run: cargo clippy --locked ${{ env.PACKAGES }} --all-targets -- -Dwarnings
