@@ -22,7 +22,8 @@ It expects Finnish date and time formatting in the exported timestamps.
 - `crates/build-info/`: build script helper that records the version, build time, and git commit for `--version`.
 - `fuzz/`: cargo-fuzz targets for the TXT and CSV parsers, in a separate workspace that needs the nightly toolchain.
 - `playfmt.toml`: an example user config file.
-- `xtask.toml`: the test, coverage, install, and bump task groups for the cli-tools `xtask` runner.
+- `deny.toml`: the accepted licenses and git sources of the dependencies, for `xtask deny`.
+- `xtask.toml`: the test, coverage, deny, install, and bump task groups for the cli-tools `xtask` runner.
 - `test.sh`, `fuzz.sh`, `setup-dev.sh`, `build.sh`, `install.sh`, `completions.sh`,
   and the shared `common.sh` shell helpers.
   Version tags are created with the cli-tools `vtag` binary.
@@ -63,6 +64,9 @@ prek run --files <paths>
 ```shell
 # Install the development tools
 ./setup-dev.sh
+
+# Check the licenses, advisories, and sources of the dependencies
+xtask deny
 
 # Fuzz each parser for the given number of seconds
 ./fuzz.sh --fuzz-time 30

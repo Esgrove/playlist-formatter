@@ -27,6 +27,10 @@ tasks = ["cargo-fmt", "rsorder", "slb", "cargo-clippy", "cargo-nextest", "doc-te
 help = "Run the tests with cargo-llvm-cov and write an HTML report to target/llvm-cov/html"
 tasks = ["llvm-cov"]
 
+[groups.deny]
+help = "Check the licenses, advisories, and sources of the dependencies with cargo-deny"
+tasks = ["cargo-deny"]
+
 # The built-in bump group, extended with the fuzz lock file, which records the version of playlist-formatter.
 [groups.bump]
 help = "Bump the version, patch by default, and update the lock files"
@@ -96,6 +100,14 @@ require_commands = [
     { name = "cargo-nextest", hint = "Install it with: cargo install --locked cargo-nextest" },
 ]
 command = ["cargo", "llvm-cov", "nextest", "--locked", "--workspace", "--html"]
+
+[tasks.cargo-deny]
+label = "Dependency audit"
+require_commands = [
+    "cargo",
+    { name = "cargo-deny", hint = "Install it with: cargo install --locked cargo-deny" },
+]
+command = ["cargo", "deny", "--locked", "check"]
 
 [tasks.cargo-install]
 label = "Install playfmt"

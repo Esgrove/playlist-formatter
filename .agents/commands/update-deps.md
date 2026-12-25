@@ -61,7 +61,8 @@ list every dependency that changed version, and flag any major bump for review.
 ## Verify
 
 1. Run the formatter, linter, and tests for every affected area, following `.agents/commands/all-checks.md`.
-2. Do not widen tolerances or edit expectations to make a test pass.
+2. Run `cargo deny --locked check`, and report a new license or advisory instead of allowing it.
+3. Do not widen tolerances or edit expectations to make a test pass.
    A failing test after the update is either a real regression or a deliberate upstream change:
    find out which, and report it.
 

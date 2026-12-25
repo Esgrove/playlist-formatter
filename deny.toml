@@ -1,0 +1,40 @@
+# Configures cargo-deny, which checks the licenses, advisories, and sources of the dependencies.
+# Run it with `xtask deny`.
+
+[graph]
+# The platforms with a build of the CLI or the app.
+targets = ["aarch64-apple-darwin", "x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
+all-features = true
+
+[advisories]
+yanked = "deny"
+# Every ignored advisory carries a reason.
+ignore = []
+
+[licenses]
+confidence-threshold = 0.8
+# Permissive licenses that an MIT licensed binary can link, and the file level copyleft of MPL-2.0.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "CC0-1.0",
+    "Unicode-3.0",
+    "MPL-2.0",
+]
+
+[bans]
+wildcards = "deny"
+# The workspace crates and the cli-tools git dependency have no version requirement.
+allow-wildcard-paths = true
+# Duplicate versions come from the dependencies of dependencies, and only cost build time.
+multiple-versions = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-git = ["https://github.com/Esgrove/cli-tools"]

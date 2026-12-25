@@ -91,7 +91,7 @@ which needs to be added to PATH so the binaries installed through Cargo will be 
 ## Development
 
 Install the development tools:
-the nightly toolchain for fuzzing, cargo-nextest, cargo-llvm-cov, cargo-fuzz, cargo-edit,
+the nightly toolchain for fuzzing, cargo-nextest, cargo-llvm-cov, cargo-fuzz, cargo-edit, cargo-deny,
 rsorder, slb, and xtask from [cli-tools](https://github.com/Esgrove/cli-tools),
 prek, shellcheck, and shfmt, and the prek git hooks:
 
@@ -134,6 +134,15 @@ Fuzzing needs the nightly toolchain.
 
 ```shell
 ./fuzz.sh --fuzz-time 60
+```
+
+### Dependency audit
+
+[cargo-deny](https://github.com/EmbarkStudios/cargo-deny) checks the licenses, advisories,
+and sources of the dependencies against [deny.toml](deny.toml):
+
+```shell
+xtask deny
 ```
 
 ### Format and lint

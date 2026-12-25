@@ -73,7 +73,8 @@ Run from the repository root, scoped to the selected area:
 5. `./fuzz.sh --fuzz-time 30`, which fuzzes each target in `fuzz/` and skips with a notice
    without nightly or cargo-fuzz.
    Report a skip as blocked.
-6. With `coverage`, `cargo llvm-cov nextest --locked --workspace --html`.
+6. `cargo deny --locked check`, which needs network access for the advisory database.
+7. With `coverage`, `cargo llvm-cov nextest --locked --workspace --html`.
    Report the total line coverage and the path of the report, `target/llvm-cov/html/index.html`.
 
 `./test.sh` runs steps 1, 2, 4, and 5 through the xtask `test` group when `xtask` is installed.
