@@ -15,6 +15,7 @@ use playlist_formatter::completion::generate_shell_completion;
 use playlist_formatter::config::UserConfig;
 use playlist_formatter::playlist::{Playlist, SaveOptions};
 
+/// Parse the arguments, then print the shell completion or read, print, and save the playlist.
 fn main() -> Result<()> {
     let args = Args::parse();
     init_logger(args.log.as_ref());

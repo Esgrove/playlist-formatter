@@ -238,8 +238,7 @@ fn resolve_playlist_name_and_date(
     (name, date)
 }
 
-/// Fill in the play time of tracks that only have a start time
-/// with the time until the next track starts.
+/// Fill in the play time of tracks that only have a start time with the time until the next track starts.
 ///
 /// Older Serato exports have only the start time of each track.
 /// The last track has no following start time, so its play time stays unknown.

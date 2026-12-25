@@ -32,7 +32,8 @@ The current scripts are authoritative if this checklist becomes stale.
 1. Record `git status --short`, the host OS and architecture, and the available toolchain versions
    (`cargo`, `rustc`, the nightly toolchain, `cargo-nextest`, `cargo-llvm-cov`, `cargo-fuzz`, `xtask`,
    `prek`, `shfmt`, and `shellcheck`).
-   `./setup-dev.sh --dryrun` lists how to install the missing ones; do not install them without permission.
+   `./setup-dev.sh --dryrun` lists how to install the missing ones.
+   Do not install them without permission.
    Preserve existing work.
    Do not stage, commit, or run destructive Git commands.
    Do not clean build directories unless a check requires it.
@@ -69,10 +70,11 @@ Run from the repository root, scoped to the selected area:
 4. `cargo nextest run --locked --no-fail-fast`, then `cargo test --locked --doc`, since nextest skips doc tests.
    Without cargo-nextest, run `cargo test --locked --no-fail-fast`.
    This includes the integration, CLI, and property tests in `tests/`.
-5. `./fuzz.sh --fuzz-time 30`, which fuzzes each target in `fuzz/` and skips with a notice without nightly or cargo-fuzz.
+5. `./fuzz.sh --fuzz-time 30`, which fuzzes each target in `fuzz/` and skips with a notice
+   without nightly or cargo-fuzz.
    Report a skip as blocked.
-6. With `coverage`, `cargo llvm-cov nextest --locked --html`, and report the report path
-   `target/llvm-cov/html/index.html` and the total line coverage.
+6. With `coverage`, `cargo llvm-cov nextest --locked --html`.
+   Report the total line coverage and the path of the report, `target/llvm-cov/html/index.html`.
 
 `./test.sh` runs steps 1, 2, 4, and 5 through the xtask `test` group when `xtask` is installed.
 

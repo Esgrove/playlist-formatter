@@ -11,9 +11,8 @@ Leave unrelated or pre-existing changes untouched.
 
 Split independent changes into separate commits.
 Keep changes that form one coherent feature or fix together.
-Stage only the files or hunks for the logical unit being committed, using explicit paths such as
-`git add src tests` or `git add PlaylistFormatter`,
-never `git add -A`, `git add .`, or `git commit -a`.
+Stage only the files or hunks for the logical unit being committed, using explicit paths
+such as `git add src tests` or `git add PlaylistFormatter`, never `git add -A`, `git add .`, or `git commit -a`.
 Verify the staged diff before creating its commit.
 Repeat for each remaining unit.
 

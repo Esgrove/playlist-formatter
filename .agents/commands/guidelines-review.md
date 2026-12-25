@@ -69,7 +69,8 @@ Do not stage, commit, clean build directories, or run destructive Git commands.
   and `colored` for terminal output.
 - Give every `#[allow]` or `#[expect]` a `reason = "..."` and prefer `#[expect]` for intentional exceptions.
 - Use descriptive full names instead of abbreviations or single-character variables, and avoid banner comments.
-- Check module docs, public item docstrings and `# Errors` sections, consistent struct-field and enum-variant docstrings,
+- Check module docs, public item docstrings and `# Errors` sections,
+  consistent struct-field and enum-variant docstrings,
   script header comments, shell function doc comments,
   and comments describing current behavior rather than change history.
 - Use semantic line breaks in Markdown, comments, and doc comments, with no trailing code comments.

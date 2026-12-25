@@ -100,8 +100,8 @@ Edit only the canonical files in `.agents/` and `AGENTS.md`.
 - `/code-review [scope] [changes|base=<ref>] [focus]` reviews current project code without editing.
 - `/guidelines-review [scope] [changes|path] [check-only]` applies small,
   behavior-preserving organization and style fixes.
-- `/plan-workflow [goal or plan to adjust]` creates or adjusts an implementation plan
-  with commit, test, guideline, and verification steps.
+- `/plan-workflow [goal or plan to adjust]` creates
+  or adjusts an implementation plan with commit, test, guideline, and verification steps.
 - `/update-deps [dependency|all] [version] [check-only]` updates dependencies
   and adapts the code to their release notes.
 - `/commit` splits completed work into logical commits using

@@ -19,6 +19,20 @@ use playlist_formatter::types::{FileFormat, OutputFormat, PlaylistType};
 static TEST_FILES_DIR: LazyLock<PathBuf> =
     LazyLock::new(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("files"));
 
+/// Rekordbox TXT content with two tracks, as it looks after decoding the UTF-16 export.
+const REKORDBOX_TXT: &str =
+    "#\tTrack Title\tArtist\tBPM\n1\tFirst Song\tFirst Artist\t120.00\n2\tSecond Song\tSecond Artist\t121.00\n";
+
+/// Serato CSV content with the playlist info row and two tracks.
+const SERATO_CSV: &str = "\"name\",\"artist\",\"start time\",\"end time\",\"playtime\"
+\"Serato 30.3.2023\",\"\",\"30.3.2023, 16.04.53 EEST\",\"\",\"\"
+\"First Song\",\"First Artist\",\"16.04.53 EEST\",\"16.05.22 EEST\",\"00:00:29\"
+\"Second Song\",\"Second Artist\",\"16.05.22 EEST\",\"16.06.09 EEST\",\"00:00:47\"
+";
+
+/// Column widths of the Serato TXT export in `tests/files/serato.txt`, in characters.
+const SERATO_TXT_COLUMN_WIDTHS: [usize; 6] = [36, 17, 29, 29, 13, 9];
+
 #[test]
 fn test_dir() {
     assert!(TEST_FILES_DIR.is_dir());
@@ -108,17 +122,6 @@ fn test_formatted_csv() -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Rekordbox TXT content with two tracks, as it looks after decoding the UTF-16 export.
-const REKORDBOX_TXT: &str =
-    "#\tTrack Title\tArtist\tBPM\n1\tFirst Song\tFirst Artist\t120.00\n2\tSecond Song\tSecond Artist\t121.00\n";
-
-/// Serato CSV content with the playlist info row and two tracks.
-const SERATO_CSV: &str = "\"name\",\"artist\",\"start time\",\"end time\",\"playtime\"
-\"Serato 30.3.2023\",\"\",\"30.3.2023, 16.04.53 EEST\",\"\",\"\"
-\"First Song\",\"First Artist\",\"16.04.53 EEST\",\"16.05.22 EEST\",\"00:00:29\"
-\"Second Song\",\"Second Artist\",\"16.05.22 EEST\",\"16.06.09 EEST\",\"00:00:47\"
-";
-
 #[test]
 fn empty_txt_is_an_error() {
     assert!(Playlist::from_txt_str("", Path::new("empty.txt")).is_err());
@@ -164,9 +167,6 @@ fn serato_csv_row_with_missing_fields_is_kept() -> anyhow::Result<()> {
     assert_eq!(playlist.tracks[2].artist, "Third Artist");
     Ok(())
 }
-
-/// Column widths of the Serato TXT export in `tests/files/serato.txt`, in characters.
-const SERATO_TXT_COLUMN_WIDTHS: [usize; 6] = [36, 17, 29, 29, 13, 9];
 
 /// Format one Serato TXT line by padding each value to its column width in characters.
 fn serato_txt_line(values: [&str; 7]) -> String {

@@ -116,8 +116,8 @@ xtask
 
 ### Coverage
 
-Write an HTML coverage report to `target/llvm-cov/html/index.html`
-with [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov):
+Write an HTML coverage report to `target/llvm-cov/html/index.html` with
+[cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov):
 
 ```shell
 ./test.sh --coverage

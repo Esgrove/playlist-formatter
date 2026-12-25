@@ -23,8 +23,7 @@ If the arguments line still shows a literal `$ARGUMENTS` placeholder, use the te
 
 - Plan for the full scope the user asked for.
   Do not infer a narrower scope from the open file, the current directory, or the most recent discussion.
-- Read the agent instructions of every touched project before planning its changes:
-  root `AGENTS.md`.
+- Read the agent instructions of every touched project before planning its changes: root `AGENTS.md`.
 
 ## Task and commit structure
 
@@ -51,8 +50,8 @@ If the arguments line still shows a literal `$ARGUMENTS` placeholder, use the te
 
 - Require lightweight, targeted checks and tests for each task and commit
   rather than deferring all validation to the end.
-- Prefer fast scoped checks for the affected area, such as
-  `cargo clippy --all-targets -- -Dwarnings`, `cargo test <filter>`, or `prek run --files <paths>`.
+- Prefer fast scoped checks for the affected area,
+  such as `cargo clippy --all-targets -- -Dwarnings`, `cargo test <filter>`, or `prek run --files <paths>`.
 - Require running the repository pre-commit hooks (`prek`, configured in `.pre-commit-config.yaml`) for each commit.
 
 ## Coding guidelines
