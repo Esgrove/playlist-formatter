@@ -1,6 +1,6 @@
 # Tasks of this repository for the cli-tools xtask runner.
 # Plain `xtask` runs the test group, `xtask coverage` writes an HTML coverage report,
-# and `xtask install` installs playfmt with cargo install and its shell completions.
+# and `xtask install` installs playfmt with its shell completions, and the desktop app.
 # The check, bump, and update groups and the rust-* tasks are the built-in Rust tasks of xtask.
 # The bump group here replaces the built-in one to also update the version in the separate fuzz workspace lock file.
 
@@ -38,8 +38,8 @@ tasks = ["rust-cargo-files-clean", "rust-bump-version", "fuzz-lock-update", "rus
 fail_fast = true
 
 [groups.install]
-help = "Install playfmt to the Cargo bin directory and install its shell completions"
-tasks = ["cargo-install", "shell-completions"]
+help = "Install playfmt with its shell completions, and the desktop app on macOS and Windows"
+tasks = ["cargo-install", "shell-completions", "install-app-macos", "install-app-windows"]
 
 [tasks.cargo-fmt]
 label = "Rust formatting"
@@ -118,6 +118,19 @@ command = ["cargo", "install", "--locked", "--path", "crates/cli"]
 label = "Shell completions"
 deps = ["cargo-install"]
 command = ["bash", "completions.sh", "--silent"]
+
+# The app bundle goes to /Applications.
+[tasks.install-app-macos]
+label = "Install the desktop app"
+platforms = ["macos"]
+locks = ["cargo-target"]
+command = ["bash", "bundle.sh", "--install"]
+
+[tasks.install-app-windows]
+label = "Install the desktop app"
+platforms = ["windows"]
+locks = ["cargo-target"]
+command = ["cargo", "install", "--locked", "--path", "crates/gui"]
 
 [rust_preset]
 commit_message = "build: bump version to {version}"

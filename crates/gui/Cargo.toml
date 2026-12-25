@@ -30,6 +30,10 @@ gpui-kit = { workspace = true, features = ["test-support"] }
 [build-dependencies]
 build-info.workspace = true
 
+# Embeds the app icon and version information into the Windows executable, see `build.rs`.
+[target.'cfg(windows)'.build-dependencies]
+winresource.workspace = true
+
 [features]
 # Saves an image of the window for the README and for checking the layout, see `src/snapshot.rs`.
 snapshot = ["dep:gpui", "dep:gpui_platform"]
