@@ -3,8 +3,8 @@
 ## Project Overview
 
 playlist-formatter formats DJ playlists exported from Serato DJ Pro (CSV and TXT) and Rekordbox (TXT).
-It is a Rust workspace with a core library and the `playfmt` CLI.
-It prints the formatted playlist and can write it as TXT, CSV, or XLSX.
+It is a Rust workspace with a core library, the `playfmt` CLI, and a desktop app.
+The CLI prints the formatted playlist and can write it as TXT, CSV, or XLSX, and the app views and edits it.
 It expects Finnish date and time formatting in the exported timestamps.
 
 ## Layout
@@ -22,17 +22,25 @@ It expects Finnish date and time formatting in the exported timestamps.
 - `crates/cli/`: the `playfmt` binary, with its clap arguments in `cli.rs`.
     - `tests/playfmt_cli_tests.rs`: tests that run the binary with a temporary home directory and config file.
 - `crates/gui/`: the `playlist-formatter-gui` desktop app on gpui-kit, for macOS and Windows.
-  It has the main view in `app/`, the actions with their shortcuts and menus in `menus.rs`,
+  It has the main view in `app/`, with opening in `files.rs`, saving and the discard questions in `saving.rs`,
+  and the name and date form in `details_form.rs`.
+  The table of the tracks is in `track_table.rs`, with editing a cell in `track_table/cell_editor.rs`
+  and the track commands in `track_table/commands.rs`.
+  The actions with their shortcuts and menus are in `menus.rs`, the embedded icons in `assets.rs`,
   the light and dark color palettes in `theme.rs`, and the remembered preferences in `settings.rs`.
   `PLAYFMT_DATA_DIR` moves the preferences to another directory, for trying the app without changing the real ones.
-    - `src/app/tests.rs`: tests that drive the real view in a headless window.
-- `assets/`: the fonts that the desktop app embeds, with their licenses.
+    - `src/app/tests.rs`, `editing_tests.rs`, and `saving_tests.rs`:
+      tests that drive the real view in a headless window with clicks and keys, and answer its dialogs.
+    - `src/snapshot.rs`: saves an image of the window with the `snapshot` feature,
+      for the README images in `docs/` and for checking the layout.
+- `assets/`: the fonts that the desktop app embeds, with their licenses,
+  and the app icon, whose `icon.icns` and `icon.ico` are made from `icon.svg`, and the `Info.plist` of the macOS app.
 - `crates/build-info/`: build script helper that records the version, build time, and git commit for `--version`.
 - `fuzz/`: cargo-fuzz targets for the TXT and CSV parsers, in a separate workspace that needs the nightly toolchain.
 - `playfmt.toml`: an example user config file.
 - `deny.toml`: the accepted licenses and git sources of the dependencies, for `xtask deny`.
 - `xtask.toml`: the test, coverage, deny, install, and bump task groups for the cli-tools `xtask` runner.
-- `test.sh`, `fuzz.sh`, `setup-dev.sh`, `build.sh`, `install.sh`, `completions.sh`,
+- `test.sh`, `fuzz.sh`, `setup-dev.sh`, `build.sh`, `install.sh`, `bundle.sh`, `completions.sh`,
   and the shared `common.sh` shell helpers.
   Version tags are created with the cli-tools `vtag` binary.
 - `.github/workflows/rust.yml`: Rust build and tests on Linux, macOS, and Windows,
@@ -84,6 +92,9 @@ xtask deny
 
 # Install playfmt with cargo install, and its shell completions
 ./install.sh
+
+# Build the macOS app bundle to target/, and with --install copy it to /Applications
+./bundle.sh
 ```
 
 ## Code Style
@@ -96,7 +107,8 @@ xtask deny
 - Take general path, file, and terminal helpers from `cli-tools-common` instead of writing them here.
 - Use `anyhow` for errors, `clap` derive macros for arguments,
   `log` with `env_logger` for logging, and `colored` for terminal output.
-- Keep the playlist logic in the core library, and the binary focused on arguments and output.
+- Keep the playlist logic in the core library, the CLI focused on arguments and output,
+  and the desktop app on showing the document and passing edits to it.
 - Update `README.md` when CLI options or supported formats change.
 - Use semantic line breaks in Markdown, comments, and doc comments.
 
@@ -128,6 +140,7 @@ Edit only the canonical files in `.agents/` and `AGENTS.md`.
   or adjusts an implementation plan with commit, test, guideline, and verification steps.
 - `/update-deps [dependency|all] [version] [check-only]` updates dependencies
   and adapts the code to their release notes.
+- `/update-gpui-kit [version] [check-only]` moves the desktop app to a new gpui-kit release with its `gpui` pins.
 - `/audit-docs [scope] [focus]` audits the documentation for drift from the scripts, workflows, and code,
   without editing.
 - `/address-pr-comments [pr] [filter]` validates each review comment against the code

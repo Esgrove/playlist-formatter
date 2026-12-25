@@ -3,14 +3,35 @@
 Helper tool for formatting DJ playlists exported from different DJ software.
 
 Originally created for my own and fellow Bassoradio DJs use back when I was doing a radio show at Bassoradio.
-It is a Rust CLI, `playfmt`, which supports:
+It has a CLI, `playfmt`, and a desktop app for macOS and Windows, which support:
 
 - CSV and TXT playlists exported from Serato DJ Pro
 - TXT playlists exported from Rekordbox
 
 > **Note**: Expects Finnish time and date formatting and might not work fully in case timestamps are in a different format
 
-## Usage
+## Desktop app
+
+The app shows a playlist as a table, where the tracks can be edited, reordered, added, and removed.
+It has a dark and a light theme, and follows the system by default.
+
+![The app with the dark theme](docs/app-dark.png)
+
+![The app with the light theme](docs/app-light.png)
+
+Open a playlist from the File menu, or drop the file on the window.
+Double-click a value to edit it, or press Enter or F2 to edit the selected track.
+Drag the number of a track to move it, and right-click a track for more commands.
+Click the playlist name to edit the name and date.
+
+Saving writes a formatted CSV, which can be opened again.
+The app never replaces an original Serato or Rekordbox export, so its first save asks for a new file.
+Export writes a copy as text, CSV, or Excel.
+The save dialogs start from the `save_dir` and `output_format` of the [config file](#config-file).
+
+On macOS, choosing Quit from the Dock menu and logging out close the app without asking about unsaved changes.
+
+## Command line
 
 ```console
 $ playfmt -h
@@ -84,6 +105,21 @@ Install a release binary locally using [cargo install](https://doc.rust-lang.org
 ```
 
 After this you should have `playfmt` available globally.
+
+Build the desktop app for macOS as `target/Playlist Formatter.app`, or install it to `/Applications`:
+
+```shell
+./bundle.sh
+./bundle.sh --install
+```
+
+On Windows, install it with `cargo install`:
+
+```shell
+cargo install --locked --path crates/gui
+```
+
+`xtask install` installs both the CLI and the app.
 
 **Note:** Cargo will put the binary under `$HOME/.cargo/bin` by default,
 which needs to be added to PATH so the binaries installed through Cargo will be found.
