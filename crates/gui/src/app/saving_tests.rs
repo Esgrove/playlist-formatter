@@ -189,6 +189,53 @@ fn opening_another_playlist_asks_about_unsaved_changes(cx: &mut TestAppContext) 
 }
 
 #[gpui_kit::test]
+fn reopening_the_open_file_shows_what_was_saved(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    let path = app.files.join(PLAYLIST_FILE);
+    app.select(&[0], cx);
+    app.dispatch(RemoveTracks, cx);
+    open(&app, &path, cx);
+    cx.simulate_prompt_answer("Save");
+    cx.run_until_parked();
+    assert_eq!(artists_in(&app, PLAYLIST_FILE), ["Moloko", "Stardust"]);
+    assert_eq!(shown_artists(&app, cx), ["Moloko", "Stardust"]);
+
+    // The app knows its own save, so the next one does not ask about another program
+    app.select(&[0], cx);
+    app.dispatch(RemoveTracks, cx);
+    app.dispatch(Save, cx);
+    assert!(!cx.has_pending_prompt());
+    assert_eq!(artists_in(&app, PLAYLIST_FILE), ["Stardust"]);
+}
+
+#[gpui_kit::test]
+fn reopening_the_open_file_without_saving_brings_back_its_tracks(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    app.select(&[0], cx);
+    app.dispatch(RemoveTracks, cx);
+    open(&app, &app.files.join(PLAYLIST_FILE), cx);
+    cx.simulate_prompt_answer("Don't Save");
+    cx.run_until_parked();
+    assert_eq!(shown_artists(&app, cx), ["Daft Punk", "Moloko", "Stardust"]);
+    assert_eq!(app.files.read(PLAYLIST_FILE), PLAYLIST);
+}
+
+#[gpui_kit::test]
+fn file_that_breaks_during_the_question_keeps_the_playlist(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    let other = app.files.file_with("other.txt", REKORDBOX);
+    app.select(&[0], cx);
+    app.dispatch(RemoveTracks, cx);
+    open(&app, &other, cx);
+    app.files.file_with("other.txt", "not a playlist");
+    cx.simulate_prompt_answer("Don't Save");
+    cx.run_until_parked();
+    assert!(has_message(&app, cx));
+    assert_eq!(shown_artists(&app, cx), ["Moloko", "Stardust"]);
+    assert_eq!(title(&app, cx), "set 24.12.2024* - Playlist Formatter");
+}
+
+#[gpui_kit::test]
 fn quitting_and_closing_ask_about_unsaved_changes(cx: &mut TestAppContext) {
     let app = TestApp::open_playlist(cx);
     app.select(&[0], cx);
@@ -238,5 +285,11 @@ fn has_message(app: &TestApp, cx: &mut TestAppContext) -> bool {
 /// Get the artists in order from a playlist file of the test.
 fn artists_in(app: &TestApp, name: &str) -> Vec<String> {
     let playlist = Playlist::new(&app.files.join(name)).unwrap();
+    playlist.tracks.into_iter().map(|track| track.artist).collect()
+}
+
+/// Get the artists of the tracks that the window shows, in order.
+fn shown_artists(app: &TestApp, cx: &TestAppContext) -> Vec<String> {
+    let playlist = app.playlist(cx);
     playlist.tracks.into_iter().map(|track| track.artist).collect()
 }

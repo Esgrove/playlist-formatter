@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use anyhow::Context as _;
+use anyhow::{Context as _, Error, Result};
 use gpui_kit::{AppContext as _, Context, ExternalPaths, Focusable as _, PathPromptOptions, Window};
 
 use playlist_formatter::document::PlaylistDocument;
@@ -10,6 +10,33 @@ use playlist_formatter::playlist::Playlist;
 
 use super::saving::DiskVersion;
 use super::{APP_TITLE, AppView};
+
+/// A playlist that was read from a file, before the window shows it.
+struct ReadFile {
+    /// The content of the file.
+    playlist: Playlist,
+    /// The state of the file that has this content.
+    version: Option<DiskVersion>,
+}
+
+impl ReadFile {
+    /// Read a playlist file.
+    fn read(path: &Path) -> Result<Self> {
+        // The version comes first, so a change during the reading is noticed when saving
+        let version = DiskVersion::read(path);
+        let playlist = Playlist::new(path).with_context(|| format!("Failed to open {}", path.display()))?;
+        Ok(Self { playlist, version })
+    }
+
+    /// Read the file again when it has changed since this was read.
+    fn refresh(self, path: &Path) -> Result<Self> {
+        if DiskVersion::read(path) == self.version {
+            Ok(self)
+        } else {
+            Self::read(path)
+        }
+    }
+}
 
 impl AppView {
     /// Open the dropped file.
@@ -24,30 +51,27 @@ impl AppView {
     pub fn open_file(&mut self, path: PathBuf, window: &Window, cx: &Context<Self>) {
         let reading = cx.background_spawn({
             let path = path.clone();
-            async move {
-                // Read first, so a change during the reading is noticed when saving
-                let version = DiskVersion::read(&path);
-                Playlist::new(&path).map(|playlist| (playlist, version))
-            }
+            async move { ReadFile::read(&path) }
         });
         self.loading = Some(cx.spawn_in(window, async move |view, cx| {
-            let playlist = reading.await;
+            let file = reading.await;
             let _ = view.update_in(cx, |view, window, cx| {
                 view.loading = None;
-                match playlist.with_context(|| format!("Failed to open {}", path.display())) {
-                    Ok((playlist, version)) => view.start_dialog(window, cx, async move |view, cx| {
+                match file {
+                    Ok(file) => view.start_dialog(window, cx, async move |view, cx| {
                         if Self::confirm_discard(view, cx).await {
                             // The view is gone when the window closed while the dialog was open
                             let _ = view.update_in(cx, |view, window, cx| {
-                                view.show_playlist(playlist, version, window, cx);
+                                // The answer can have saved the open playlist to this same file.
+                                // The file is small, so it is read here, where the playlist cannot change meanwhile.
+                                match file.refresh(&path) {
+                                    Ok(file) => view.show_playlist(file, window, cx),
+                                    Err(error) => view.show_open_error(&path, &error, cx),
+                                }
                             });
                         }
                     }),
-                    Err(error) => {
-                        view.settings.settings.remove_recent_file(&path);
-                        view.settings.save();
-                        view.show_error(&error, cx);
-                    }
+                    Err(error) => view.show_open_error(&path, &error, cx),
                 }
             });
         }));
@@ -107,14 +131,16 @@ impl AppView {
         }
     }
 
+    /// Show why a file cannot be opened, and forget it.
+    fn show_open_error(&mut self, path: &Path, error: &Error, cx: &mut Context<Self>) {
+        self.settings.settings.remove_recent_file(path);
+        self.settings.save();
+        self.show_error(error, cx);
+    }
+
     /// Show a playlist that was read from a file.
-    fn show_playlist(
-        &mut self,
-        playlist: Playlist,
-        version: Option<DiskVersion>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    fn show_playlist(&mut self, file: ReadFile, window: &mut Window, cx: &mut Context<Self>) {
+        let ReadFile { playlist, version } = file;
         self.message = None;
         self.disk_version = version;
         self.remember_file(&playlist.file, cx);
