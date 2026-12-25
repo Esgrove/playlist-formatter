@@ -17,8 +17,8 @@ use playlist_formatter::utils::formatted_duration;
 
 use super::{AppView, KEY_CONTEXT};
 use crate::menus::{
-    About, ClearRecentFiles, CopyNumberedTracks, CopyTracks, OpenFile, OpenRecentFile, ToggleEmptyColumns,
-    UseDarkTheme, UseLightTheme, UseSystemTheme,
+    About, ClearRecentFiles, CopyNumberedTracks, CopyTracks, EditTrack, OpenFile, OpenRecentFile, Redo,
+    ToggleEmptyColumns, Undo, UseDarkTheme, UseLightTheme, UseSystemTheme,
 };
 use crate::theme::ThemePreference;
 
@@ -50,6 +50,9 @@ impl Render for AppView {
                 view.open_file(action.0.clone(), window, cx);
             }))
             .on_action(cx.listener(|view, _: &ClearRecentFiles, _, cx| view.clear_recent_files(cx)))
+            .on_action(cx.listener(|view, _: &Undo, window, cx| view.undo(window, cx)))
+            .on_action(cx.listener(|view, _: &Redo, window, cx| view.redo(window, cx)))
+            .on_action(cx.listener(|view, _: &EditTrack, window, cx| view.edit_track(window, cx)))
             .on_action(cx.listener(|view, _: &CopyTracks, _, cx| view.copy_tracks(false, cx)))
             .on_action(cx.listener(|view, _: &CopyNumberedTracks, _, cx| view.copy_tracks(true, cx)))
             .on_action(cx.listener(|view, _: &ToggleEmptyColumns, window, cx| view.toggle_empty_columns(window, cx)))

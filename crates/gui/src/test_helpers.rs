@@ -44,6 +44,7 @@ impl TestApp {
             crate::theme::install(ThemePreference::Dark, cx);
             crate::menus::install(cx);
             let opening = gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
+                window.activate_window();
                 cx.new(|cx| AppView::new(settings, window, cx))
             });
             let opened = Rc::clone(&opened);

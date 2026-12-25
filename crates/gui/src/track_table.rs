@@ -2,7 +2,9 @@
 //!
 //! [`TrackTable`] tells the table component what to draw.
 //! It reads the tracks from the playlist document that it shares with the main view,
-//! and holds only the state of the table itself: which columns it has, and how wide they are.
+//! and holds only the state of the table itself: its columns with their widths, and the cell that is being edited.
+
+mod cell_editor;
 
 use std::collections::BTreeMap;
 
@@ -10,16 +12,22 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::table::{Column, TableDelegate, TableState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, Context, Entity, IntoElement, ParentElement as _, Pixels, SharedString, Styled as _, Window, div, px,
+    App, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, SharedString,
+    StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
 use playlist_formatter::document::{PlaylistDocument, TrackField};
+
+use self::cell_editor::CellEditor;
 
 /// Smallest width of the artist and title columns when they share the free width of the window.
 const MINIMUM_NAME_WIDTH: Pixels = px(200.0);
 
 /// Width that the table needs beside its columns, for the scrollbar.
 const EDGE_WIDTH: Pixels = px(14.0);
+
+/// Space at both sides of the text in a cell.
+const CELL_PADDING: Pixels = px(8.0);
 
 /// Every column, in order.
 const ALL_COLUMNS: [TrackColumn; 6] = [
@@ -32,7 +40,6 @@ const ALL_COLUMNS: [TrackColumn; 6] = [
 ];
 
 /// Draws the tracks of the open playlist in the table component.
-#[derive(Default)]
 pub struct TrackTable {
     /// The open playlist.
     document: Option<Entity<PlaylistDocument>>,
@@ -44,6 +51,10 @@ pub struct TrackTable {
     name_width: Pixels,
     /// Widths of the columns that the user has resized.
     resized_widths: BTreeMap<TrackColumn, Pixels>,
+    /// The value that was clicked or edited last, which the Edit command opens.
+    active_field: TrackField,
+    /// The cell that is being edited.
+    editor: Option<CellEditor>,
 }
 
 /// A column of the table.
@@ -55,6 +66,20 @@ enum TrackColumn {
     Field(TrackField),
 }
 
+impl Default for TrackTable {
+    fn default() -> Self {
+        Self {
+            document: None,
+            columns: Vec::new(),
+            show_empty_columns: false,
+            name_width: MINIMUM_NAME_WIDTH,
+            resized_widths: BTreeMap::new(),
+            active_field: TrackField::Artist,
+            editor: None,
+        }
+    }
+}
+
 impl TrackTable {
     /// Return true when columns without values are visible.
     pub const fn shows_empty_columns(&self) -> bool {
@@ -64,6 +89,7 @@ impl TrackTable {
     /// Show another playlist, with only the columns that have values.
     pub fn set_document(&mut self, document: Entity<PlaylistDocument>, cx: &App) {
         self.document = Some(document);
+        self.editor = None;
         self.columns.clear();
         self.update_columns(cx);
     }
@@ -106,6 +132,16 @@ impl TrackTable {
             if width != self.width(column) {
                 self.resized_widths.insert(column, width);
             }
+        }
+    }
+
+    /// Edit the selected track, in the column that was clicked or edited last.
+    pub fn edit_selected(table: &mut TableState<Self>, window: &mut Window, cx: &mut Context<TableState<Self>>) {
+        let row = table
+            .selected_row()
+            .or_else(|| table.selected_rows(cx).first().copied());
+        if let Some(row) = row {
+            Self::start_editing(table, row, table.delegate().active_field, window, cx);
         }
     }
 
@@ -153,7 +189,10 @@ impl TableDelegate for TrackTable {
 
     fn column(&self, index: usize, _cx: &App) -> Column {
         let column = self.columns.get(index).copied().unwrap_or(TrackColumn::Number);
-        let definition = Column::new(column.key(), column.label()).width(self.width(column));
+        // The cells have the padding inside, so a click anywhere in them hits the cell
+        let definition = Column::new(column.key(), column.label())
+            .width(self.width(column))
+            .p_0();
         if column.is_name() {
             definition.min_width(px(80.0))
         } else {
@@ -168,14 +207,44 @@ impl TableDelegate for TrackTable {
         _window: &mut Window,
         cx: &mut Context<TableState<Self>>,
     ) -> impl IntoElement {
-        let is_name = self.columns.get(column).is_some_and(|column| column.is_name());
-        let is_number = self.columns.get(column) == Some(&TrackColumn::Number);
+        let kind = self.columns.get(column).copied().unwrap_or(TrackColumn::Number);
+        if let Some(editor) = self.editor.as_ref().filter(|editor| editor.is_at(row, kind)) {
+            return Self::render_editor(editor, cx);
+        }
+        let theme = cx.theme();
+        let cell = div()
+            .id(("cell", column))
+            .size_full()
+            .flex()
+            .items_center()
+            .px(CELL_PADDING)
+            .when(!kind.is_name(), |cell| cell.font_family(theme.mono_font_family.clone()))
+            .child(div().w_full().truncate().children(self.text(row, column, cx)));
+        match kind {
+            TrackColumn::Number => cell.text_color(theme.muted_foreground).into_any_element(),
+            TrackColumn::Field(field) => cell
+                .on_click(cx.listener(move |table, event: &ClickEvent, window, cx| {
+                    table.delegate_mut().active_field = field;
+                    if event.click_count() == 2 {
+                        cx.stop_propagation();
+                        Self::start_editing(table, row, field, window, cx);
+                    }
+                }))
+                .into_any_element(),
+        }
+    }
+
+    fn render_th(
+        &mut self,
+        column: usize,
+        _window: &mut Window,
+        cx: &mut Context<TableState<Self>>,
+    ) -> impl IntoElement {
         div()
             .w_full()
+            .px(CELL_PADDING)
             .truncate()
-            .when(!is_name, |cell| cell.font_family(cx.theme().mono_font_family.clone()))
-            .when(is_number, |cell| cell.text_color(cx.theme().muted_foreground))
-            .children(self.text(row, column, cx))
+            .child(self.column(column, cx).name)
     }
 
     fn cell_label(&self, row: usize, column: usize, cx: &App) -> Option<SharedString> {
@@ -224,6 +293,14 @@ impl TrackColumn {
             Self::Number => Some(px(52.0)),
             Self::Field(TrackField::Artist | TrackField::Title) => None,
             Self::Field(TrackField::PlayTime | TrackField::StartTime | TrackField::EndTime) => Some(px(100.0)),
+        }
+    }
+
+    /// Get the value of the track that the column shows.
+    const fn field(self) -> Option<TrackField> {
+        match self {
+            Self::Number => None,
+            Self::Field(field) => Some(field),
         }
     }
 

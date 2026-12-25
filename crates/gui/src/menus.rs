@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 #[cfg(target_os = "windows")]
 use gpui_kit::base::GlobalState;
-use gpui_kit::{App, KeyBinding, Menu, MenuItem, SystemMenuType};
+use gpui_kit::{App, KeyBinding, Menu, MenuItem, NoAction, SystemMenuType};
 
 use crate::app::APP_TITLE;
 use crate::theme::ThemePreference;
@@ -44,6 +44,22 @@ unit_actions!(
     OpenFile,
     /// Forgets the recently opened files.
     ClearRecentFiles,
+    /// Undoes the latest edit.
+    Undo,
+    /// Applies the latest undone edit again.
+    Redo,
+    /// Edits the selected track in the table.
+    EditTrack,
+    /// Closes the edited cell and keeps its old value.
+    CancelCellEdit,
+    /// Saves the edited cell and edits the next one.
+    EditNextCell,
+    /// Saves the edited cell and edits the previous one.
+    EditPreviousCell,
+    /// Saves the edited cell and edits the one above it.
+    EditCellAbove,
+    /// Saves the edited cell and edits the one below it.
+    EditCellBelow,
     /// Copies the tracks as plain text lines.
     CopyTracks,
     /// Copies the tracks as numbered text lines.
@@ -57,6 +73,12 @@ unit_actions!(
     /// Uses the dark theme.
     UseDarkTheme,
 );
+
+/// Where the keys that work on tracks apply: in the table, but not while a cell is edited.
+const TABLE_CONTEXT: &str = "DataTable && !Input";
+
+/// Where the keys of the edited cell apply. They replace what the text field does with them.
+const CELL_CONTEXT: &str = "TrackCellEditor > Input";
 
 /// Opens a file from the recent files.
 #[derive(Debug, Clone, Default, PartialEq, Eq, gpui_kit::Action)]
@@ -72,6 +94,10 @@ pub struct MenuState {
     pub recent_files: Vec<PathBuf>,
     /// Whether a playlist is open.
     pub has_playlist: bool,
+    /// Whether there is an edit to undo.
+    pub can_undo: bool,
+    /// Whether there is an undone edit to apply again.
+    pub can_redo: bool,
     /// Whether table columns without values are visible.
     pub shows_empty_columns: bool,
 }
@@ -79,9 +105,28 @@ pub struct MenuState {
 /// Bind the shortcuts. The main view sets the menu bar, since the menus show its state.
 pub fn install(cx: &mut App) {
     cx.on_action(|_: &Quit, cx: &mut App| cx.quit());
+    // The text field passes these on to the table, which would change the selection under the edited cell
+    let table_keys = [
+        "shift-up",
+        "shift-down",
+        "pageup",
+        "pagedown",
+        "shift-pageup",
+        "shift-pagedown",
+    ];
+    cx.bind_keys(table_keys.map(|key| KeyBinding::new(key, NoAction {}, Some(CELL_CONTEXT))));
     cx.bind_keys([
         KeyBinding::new(primary!("q"), Quit, None),
         KeyBinding::new(primary!("o"), OpenFile, None),
+        KeyBinding::new(primary!("z"), Undo, None),
+        KeyBinding::new(primary!("shift-z"), Redo, None),
+        KeyBinding::new("enter", EditTrack, Some(TABLE_CONTEXT)),
+        KeyBinding::new("f2", EditTrack, Some(TABLE_CONTEXT)),
+        KeyBinding::new("escape", CancelCellEdit, Some(CELL_CONTEXT)),
+        KeyBinding::new("tab", EditNextCell, Some(CELL_CONTEXT)),
+        KeyBinding::new("shift-tab", EditPreviousCell, Some(CELL_CONTEXT)),
+        KeyBinding::new("up", EditCellAbove, Some(CELL_CONTEXT)),
+        KeyBinding::new("down", EditCellBelow, Some(CELL_CONTEXT)),
         KeyBinding::new(primary!("c"), CopyTracks, None),
         KeyBinding::new(primary!("shift-c"), CopyNumberedTracks, None),
     ]);
@@ -117,6 +162,9 @@ pub fn set_menus(state: &MenuState, cx: &mut App) {
     }
     menus.push(Menu::new("File").items(file_items));
     menus.push(Menu::new("Edit").items([
+        MenuItem::action("Undo", Undo).disabled(!state.can_undo),
+        MenuItem::action("Redo", Redo).disabled(!state.can_redo),
+        MenuItem::separator(),
         MenuItem::action("Copy Tracks", CopyTracks).disabled(!state.has_playlist),
         MenuItem::action("Copy Numbered Tracks", CopyNumberedTracks).disabled(!state.has_playlist),
     ]));

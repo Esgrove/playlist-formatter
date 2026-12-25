@@ -1,6 +1,8 @@
 //! The main view: the window content and the handlers of the application actions.
 
 mod editing;
+#[cfg(test)]
+mod editing_tests;
 mod files;
 mod message;
 mod render;
@@ -162,10 +164,13 @@ impl AppView {
 
     /// Update the menus when something they show has changed.
     fn update_menus(&mut self, cx: &mut Context<Self>) {
+        let document = self.document.as_ref().map(|document| document.read(cx));
         let state = MenuState {
             theme: self.settings.settings.theme,
             recent_files: self.settings.settings.recent_files.clone(),
             has_playlist: self.document.is_some(),
+            can_undo: document.is_some_and(PlaylistDocument::can_undo),
+            can_redo: document.is_some_and(PlaylistDocument::can_redo),
             shows_empty_columns: self.table.read(cx).delegate().shows_empty_columns(),
         };
         if state != self.menu_state {

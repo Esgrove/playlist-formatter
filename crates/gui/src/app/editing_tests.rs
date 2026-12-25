@@ -1,0 +1,192 @@
+//! Tests that edit the playlist in the real view with clicks and keys.
+
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{ElementId, Modifiers, TestAppContext};
+
+use crate::menus::{Redo, Undo};
+use crate::test_helpers::TestApp;
+
+/// Indices of the table columns.
+const ARTIST: usize = 1;
+const TITLE: usize = 2;
+const PLAY_TIME: usize = 3;
+const START_TIME: usize = 4;
+
+#[gpui_kit::test]
+fn double_click_edits_the_cell_and_enter_saves_it(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    double_click(&app, 1, TITLE, cx);
+    type_text(&app, "Sing It Back (Boris Mix)", cx);
+    press(&app, "enter", cx);
+    assert_eq!(app.playlist(cx).tracks[1].title, "Sing It Back (Boris Mix)");
+    assert!(!is_editing(&app, cx));
+
+    app.dispatch(Undo, cx);
+    assert_eq!(app.playlist(cx).tracks[1].title, "Sing It Back");
+    app.dispatch(Redo, cx);
+    assert_eq!(app.playlist(cx).tracks[1].title, "Sing It Back (Boris Mix)");
+}
+
+#[gpui_kit::test]
+fn escape_keeps_the_old_value(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    double_click(&app, 0, ARTIST, cx);
+    type_text(&app, "Someone else", cx);
+    press(&app, "escape", cx);
+    assert!(!is_editing(&app, cx));
+    assert_eq!(app.playlist(cx).tracks[0].artist, "Daft Punk");
+}
+
+#[gpui_kit::test]
+fn keys_edit_the_selected_track_in_the_clicked_column(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    click(&app, 0, TITLE, Modifiers::default(), cx);
+    for (key, title) in [("f2", "First"), ("enter", "Second")] {
+        press(&app, key, cx);
+        type_text(&app, title, cx);
+        press(&app, "enter", cx);
+        assert_eq!(app.playlist(cx).tracks[0].title, title);
+    }
+    // The table has the focus again, so its own keys work
+    press(&app, "down", cx);
+    press(&app, "f2", cx);
+    type_text(&app, "Third", cx);
+    press(&app, "enter", cx);
+    assert_eq!(app.playlist(cx).tracks[1].title, "Third");
+}
+
+#[gpui_kit::test]
+fn tab_saves_and_moves_through_the_cells(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    double_click(&app, 0, START_TIME, cx);
+    type_text(&app, "21:59:00", cx);
+    press(&app, "tab", cx);
+    type_text(&app, "MOLOKO", cx);
+    press(&app, "tab", cx);
+    type_text(&app, "SING IT BACK", cx);
+    press(&app, "shift-tab", cx);
+    type_text(&app, "Moloko again", cx);
+    press(&app, "enter", cx);
+
+    let playlist = app.playlist(cx);
+    assert_eq!(
+        playlist.tracks[0].start_time.unwrap().to_string(),
+        "2024-12-24T21:59:00"
+    );
+    assert_eq!(playlist.tracks[1].artist, "Moloko again");
+    assert_eq!(playlist.tracks[1].title, "SING IT BACK");
+}
+
+#[gpui_kit::test]
+fn tab_after_the_last_cell_and_before_the_first_ends_the_editing(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    for (row, column, key) in [(2, START_TIME, "tab"), (0, ARTIST, "shift-tab")] {
+        double_click(&app, row, column, cx);
+        assert!(is_editing(&app, cx));
+        press(&app, key, cx);
+        assert!(!is_editing(&app, cx), "{key}");
+    }
+}
+
+#[gpui_kit::test]
+fn invalid_value_stays_in_the_cell_with_the_reason(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    let before = app.playlist(cx);
+    double_click(&app, 1, PLAY_TIME, cx);
+    type_text(&app, "soon", cx);
+    for key in ["enter", "tab"] {
+        press(&app, key, cx);
+        assert!(is_editing(&app, cx), "{key}");
+        assert!(app.update(cx, |window, _| window.try_find("cell-error").is_some()));
+    }
+    // Another command does not discard the text either
+    app.dispatch(Undo, cx);
+    assert!(is_editing(&app, cx));
+    assert_eq!(app.playlist(cx), before);
+
+    type_text(&app, "5:00", cx);
+    assert!(app.update(cx, |window, _| window.try_find("cell-error").is_none()));
+    press(&app, "enter", cx);
+    assert_eq!(app.playlist(cx).tracks[1].play_time.unwrap().as_secs(), 300);
+}
+
+#[gpui_kit::test]
+fn clicking_elsewhere_saves_the_cell(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    double_click(&app, 0, ARTIST, cx);
+    type_text(&app, "Thomas", cx);
+    click(&app, 2, TITLE, Modifiers::default(), cx);
+    assert!(!is_editing(&app, cx));
+    assert_eq!(app.playlist(cx).tracks[0].artist, "Thomas");
+}
+
+#[gpui_kit::test]
+fn keys_of_the_table_do_nothing_while_a_cell_is_edited(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    let before = app.playlist(cx);
+    double_click(&app, 1, TITLE, cx);
+    for key in [
+        "shift-up",
+        "shift-down",
+        "pageup",
+        "pagedown",
+        "home",
+        "end",
+        "backspace",
+        "delete",
+        "f2",
+    ] {
+        press(&app, key, cx);
+        assert!(is_editing(&app, cx), "{key}");
+        assert_eq!(selected(&app, cx), [1], "{key}");
+    }
+    press(&app, "escape", cx);
+    assert_eq!(app.playlist(cx), before);
+}
+
+#[gpui_kit::test]
+fn arrow_keys_save_and_edit_the_same_column_of_the_next_track(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    double_click(&app, 0, TITLE, cx);
+    for (title, key) in [("One", "down"), ("Two", "down"), ("Three", "up"), ("2", "enter")] {
+        type_text(&app, title, cx);
+        press(&app, key, cx);
+    }
+    let titles: Vec<String> = app.playlist(cx).tracks.into_iter().map(|track| track.title).collect();
+    assert_eq!(titles, ["One", "2", "Three"]);
+}
+
+/// Get the element id of a table cell, which the table component makes from the row and the column.
+fn cell(row: usize, column: usize) -> ElementId {
+    ("table-cell", (row as u64) << 32 | column as u64).into()
+}
+
+fn click(app: &TestApp, row: usize, column: usize, modifiers: Modifiers, cx: &mut TestAppContext) {
+    app.update(cx, |window, cx| {
+        window.click_with_modifiers(cell(row, column), modifiers, cx);
+    });
+}
+
+fn double_click(app: &TestApp, row: usize, column: usize, cx: &mut TestAppContext) {
+    app.update(cx, |window, cx| window.double_click(cell(row, column), cx));
+}
+
+fn press(app: &TestApp, key: &str, cx: &mut TestAppContext) {
+    app.update(cx, |window, cx| window.press(key, cx));
+}
+
+/// Replace the text of the edited cell.
+fn type_text(app: &TestApp, text: &str, cx: &mut TestAppContext) {
+    let select_all = if cfg!(target_os = "macos") { "cmd-a" } else { "ctrl-a" };
+    press(app, select_all, cx);
+    app.update(cx, |window, cx| window.input(text, cx));
+}
+
+fn is_editing(app: &TestApp, cx: &mut TestAppContext) -> bool {
+    app.update(cx, |window, _| window.try_find("cell-editor").is_some())
+}
+
+fn selected(app: &TestApp, cx: &TestAppContext) -> Vec<usize> {
+    app.view
+        .read_with(cx, |view, cx| view.table().read(cx).selected_rows(cx))
+}
