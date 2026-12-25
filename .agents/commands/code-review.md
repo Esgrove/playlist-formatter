@@ -72,9 +72,9 @@ Do not invoke specialized Bugbot or security-review agents unless the user expli
 
 - **Playlist parsing**: Serato CSV and TXT and Rekordbox TXT exports,
   file encodings, header detection, and empty or malformed rows.
-- **Dates and play times**: the Finnish date and time formats, `chrono` parsing,
+- **Dates and play times**: the Finnish date and time formats, `jiff` parsing,
   play time calculation, and playlists that cross midnight.
-- **Track formatting**: artist and title cleanup with regexes and `titlecase`, and duplicate handling.
+- **Tracks**: merging consecutive duplicates, and tracks with only an artist or a title.
 - **Output files**: TXT, CSV, and XLSX writing, output paths, and overwriting only with `--force`.
 - **CLI arguments**: clap option conflicts and defaults, log levels, and the README usage kept in sync.
 - **Error handling**: no `unwrap` in non-test code, and errors with enough context to find the bad input.

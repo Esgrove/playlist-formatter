@@ -84,13 +84,20 @@ prek run --files <paths>
 - Update `README.md` when CLI options or supported formats change.
 - Use semantic line breaks in Markdown, comments, and doc comments.
 
+## Git Commands
+
+**NEVER run destructive git commands**, such as `git checkout -- <file>`, `git restore`, `git reset --hard`,
+`git clean`, or `git stash drop`.
+They can permanently destroy uncommitted work, so ask the user to do it manually if something needs undoing.
+Stage with explicit paths, and do not push or amend commits unless asked.
+
 ## Agent Commands and Rules
 
 Reusable command prompts live in [`.agents/commands/`](.agents/commands/)
 and scoped rules live in [`.agents/rules/`](.agents/rules/).
 `.claude/commands`, `.cursor/commands`, and `.opencode/commands` link to `.agents/commands/`.
 `.agents/skills/<name>/SKILL.md` links to `.agents/commands/<name>.md` for agents that discover slash commands as skills.
-`.claude/rules` links to `.agents/rules/`,
+`.claude/skills` links to `.agents/skills/`, and `.claude/rules` links to `.agents/rules/`,
 the `.mdc` files in `.cursor/rules/` link to its files because Cursor reads only `.mdc` rules there,
 and `opencode.json` loads them as opencode instructions.
 `CLAUDE.md` is a symlink to `AGENTS.md`.
@@ -105,6 +112,10 @@ Edit only the canonical files in `.agents/` and `AGENTS.md`.
   or adjusts an implementation plan with commit, test, guideline, and verification steps.
 - `/update-deps [dependency|all] [version] [check-only]` updates dependencies
   and adapts the code to their release notes.
+- `/audit-docs [scope] [focus]` audits the documentation for drift from the scripts, workflows, and code,
+  without editing.
+- `/address-pr-comments [pr] [filter]` validates each review comment against the code
+  and fixes the confirmed issues with reproducing tests first, without pushing or replying.
 - `/commit` splits completed work into logical commits using
   [`.agents/rules/commit-messages.md`](.agents/rules/commit-messages.md).
 

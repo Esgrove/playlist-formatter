@@ -37,8 +37,10 @@ Order items within a Rust file or module as follows:
 6. Private functions.
 7. The `#[cfg(test)]` module.
 
-Within an `impl` block, put constructors and factories first
-(`new`, `default`, `from_*`, and builder-style `with_*` methods that return `Self`).
+Within an inherent `impl` block, put associated constants and types first, then constructors and factories:
+`new`, `new_*`, `default`, `from_*`, associated functions whose return type holds `Self`,
+such as `Self`, `Result<Self>`, or `Option<Self>`,
+and builder-style `with_*` methods that return `Self`, also inside a `Result`.
 Order the remaining methods by visibility first, then by receiver:
 
 1. Public instance methods.
@@ -46,6 +48,21 @@ Order the remaining methods by visibility first, then by receiver:
 3. Private instance methods.
 4. Private associated functions.
 
+The order details that the lists leave open:
+
+- Any `pub` visibility, including `pub(crate)` and `pub(super)`, counts as public.
+- `use` and `mod` items stay at the top, before the constants.
+- Traits and type aliases sort with the structs.
+- Impl blocks for types defined elsewhere follow the impl blocks of the file's own types.
+- Item-level macro calls that close a file, such as `proptest!`, go after the private functions.
+- Every other macro call, such as `include!`, keeps its place,
+  and the items before and after it are ordered separately.
+- A `macro_rules!` definition stays directly after the item it follows.
+- Items behind different `#[cfg]` gates keep their relative order within the same position.
+- Trait implementation members are not reordered.
+- Everything from the first `#[cfg(test)]` module onward is left as written.
+
+`rsorder` reports items that break this order, and `rsorder --fix` moves them into place.
 Declaration sorting is subordinate to correctness and lifetime or initialization dependencies.
 
 - Keep visibility as narrow as possible.
@@ -53,6 +70,9 @@ Declaration sorting is subordinate to correctness and lifetime or initialization
 - Prefer small structs with descriptive named fields over tuples in struct fields, return types,
   parameters, and collections, unless the tuple is genuinely trivial or immediately obvious
   (such as a `(start, end)` range or a standard `(key, value)` pair).
+  Name a struct for the result of a function that returns several values of the same type.
+- Use descriptive names and full names over abbreviations, such as `directories` instead of `dirs`,
+  and no single character variables.
 - Use named constants instead of repeated or unexplained magic literals.
 - Avoid shadowing variables in a way that hides meaning. Rename instead of suppressing the warning.
 
@@ -84,6 +104,7 @@ Declaration sorting is subordinate to correctness and lifetime or initialization
   Small related helper types and enums may remain together without mechanically demanding one type per file.
 - Around 1000 lines of non-test code is a signal to inspect whether a file mixes separate concerns,
   not a hard limit or permission for arbitrary splits or tiny single-helper files.
+  Going over 1000 lines is fine when most of the file is test code.
   When splitting, split along the concerns the file has grown into, and give each new file its own module docs.
 - Avoid very small files. Fold tiny helpers into the closest topic file in the same domain.
 

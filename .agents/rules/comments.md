@@ -25,6 +25,8 @@ Do not wrap prose by splitting a sentence at an arbitrary point in the middle.
 - Avoid dashes and semicolons in prose. Use commas and periods to separate ideas.
 - Quote literal user input values, for example "y", "yes", "n", and "no".
 - Avoid trailing end-of-line comments. Put a comment on its own line above the code.
+- `slb` owns the comment wrapping, so run `slb` to check or `slb --fix` to fix the touched files.
+  Respect any `slb-ignore-file` directive.
 - Avoid banner comments. Use a doc comment or a focused module to explain a group of related items.
 
 ## Comments describe the current state, not change history
