@@ -450,6 +450,56 @@ fn serato_csv_overlapping_decks_stay_on_the_same_day() -> anyhow::Result<()> {
 }
 
 #[test]
+fn serato_csv_overlapping_decks_at_midnight_stay_on_their_days() -> anyhow::Result<()> {
+    // The third track starts on the other deck a moment before the second one, on the day before it
+    let csv = "name,artist,start time
+Decks,,\"8.3.2024, 23.00.00 EET\"
+First,Artist,23.55.00 EET
+Second,Artist,00.00.10 EET
+Third,Artist,23.59.50 EET
+Fourth,Artist,00.05.00 EET
+";
+    let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("decks.csv"))?;
+    let day = date(2024, 3, 8);
+    let next_day = date(2024, 3, 9);
+    let starts: Vec<_> = playlist.tracks.iter().filter_map(|track| track.start_time).collect();
+    assert_eq!(
+        starts,
+        [
+            day.at(23, 55, 0, 0),
+            next_day.at(0, 0, 10, 0),
+            day.at(23, 59, 50, 0),
+            next_day.at(0, 5, 0, 0)
+        ]
+    );
+    assert_eq!(playlist.total_duration(), Some(SignedDuration::from_secs(620)));
+    Ok(())
+}
+
+#[test]
+fn serato_csv_long_break_after_midnight_stays_on_the_later_day() -> anyhow::Result<()> {
+    let csv = "name,artist,start time
+Breaks,,\"8.3.2024, 23.00.00 EET\"
+First,Artist,23.55.00 EET
+Second,Artist,00.30.00 EET
+Third,Artist,20.00.00 EET
+";
+    let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("breaks.csv"))?;
+    assert_eq!(playlist.tracks[2].start_time, Some(date(2024, 3, 9).at(20, 0, 0, 0)));
+    Ok(())
+}
+
+#[test]
+fn serato_csv_first_track_is_never_before_the_playlist_date() -> anyhow::Result<()> {
+    // The date in the name is at midnight, over 23 hours before the first track
+    let csv = "name,artist,start time\nLate 8.3.2024,,\nFirst,Artist,23.55.00 EET\nSecond,Artist,00.02.00 EET\n";
+    let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("late.csv"))?;
+    assert_eq!(playlist.tracks[0].start_time, Some(date(2024, 3, 8).at(23, 55, 0, 0)));
+    assert_eq!(playlist.tracks[1].start_time, Some(date(2024, 3, 9).at(0, 2, 0, 0)));
+    Ok(())
+}
+
+#[test]
 fn serato_csv_empty_playtime_uses_the_track_times() -> anyhow::Result<()> {
     let csv = "\"name\",\"artist\",\"start time\",\"end time\",\"playtime\"
 \"Serato 30.3.2023\",\"\",\"30.3.2023, 16.04.53 EEST\",\"\",\"\"

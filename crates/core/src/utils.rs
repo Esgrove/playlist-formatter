@@ -1,4 +1,4 @@
-//! Shared helpers for durations, dates in playlist names, output paths, and file names.
+//! Shared helpers for durations, the dates of track times, dates in playlist names, output paths, and file names.
 
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
@@ -20,6 +20,18 @@ use super::types::FileFormat;
 /// so the play times can be calculated and the tracks stay in order.
 /// The output has only the time of day for a playlist without a date.
 pub const PLACEHOLDER_DATE: Date = jiff::civil::date(1970, 1, 1);
+
+/// How far back a track start time can jump before it counts as the next day.
+///
+/// Tracks on two decks can start slightly out of order,
+/// but a jump of over half a day back only happens when a set continues past midnight.
+const NEXT_DAY_THRESHOLD: SignedDuration = SignedDuration::from_hours(12);
+
+/// How far ahead a track start time can jump before it counts as the previous day.
+///
+/// A track on the other deck can start a moment before midnight, after one that starts past it.
+/// The decks overlap for much less than an hour, so a shorter jump is a break in the set.
+const PREVIOUS_DAY_THRESHOLD: SignedDuration = SignedDuration::from_hours(23);
 
 /// Number of seconds in a day, the unit of Excel time values.
 const SECONDS_PER_DAY: f64 = 86_400.0;
@@ -45,6 +57,58 @@ static RE_DD_MM_YYYY: LazyLock<Regex> = LazyLock::new(|| {
 static RE_YYYY_MM_DD: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(\d{4})\.(\d{1,2})\.(\d{1,2})").expect("Failed to create regex pattern for yyyy.mm.dd")
 });
+
+/// Gives the times of day of the tracks in a playlist their dates.
+///
+/// The exports have only the time of day for each track, so the date comes from the tracks before it.
+#[derive(Debug, Clone)]
+pub(crate) struct TrackCalendar {
+    /// Date of the latest track.
+    date: Date,
+    /// Date of the first track. No track is before it.
+    first_date: Option<Date>,
+    /// Start time of the latest track, or of the playlist before the first one.
+    previous_start: Option<DateTime>,
+}
+
+impl TrackCalendar {
+    /// Start from the date of the playlist, or from the placeholder date when it is unknown.
+    pub(crate) fn new(playlist_date: Option<DateTime>) -> Self {
+        Self {
+            date: playlist_date.map_or(PLACEHOLDER_DATE, DateTime::date),
+            first_date: None,
+            previous_start: playlist_date,
+        }
+    }
+
+    /// Get the start time of the next track from its time of day.
+    pub(crate) fn start_at(&mut self, time: Time) -> DateTime {
+        if let Some(previous) = self.previous_start {
+            let jump = self.date.to_datetime(time).duration_since(previous);
+            let has_earlier_date = self.first_date.is_some_and(|first| self.date > first);
+            if jump < -NEXT_DAY_THRESHOLD {
+                self.date = self.date.tomorrow().unwrap_or(self.date);
+            } else if jump > PREVIOUS_DAY_THRESHOLD && has_earlier_date {
+                self.date = self.date.yesterday().unwrap_or(self.date);
+            }
+        }
+        let start = self.date.to_datetime(time);
+        self.first_date.get_or_insert(self.date);
+        self.previous_start = Some(start);
+        start
+    }
+
+    /// Get the end time of the latest track from its time of day and its start time, when that is known.
+    pub(crate) fn end_at(&self, time: Time, start: Option<DateTime>) -> DateTime {
+        let end = start.map_or(self.date, DateTime::date).to_datetime(time);
+        // A track that ends before it starts was playing at midnight
+        if start.is_some_and(|start| end < start) {
+            end.tomorrow().unwrap_or(end)
+        } else {
+            end
+        }
+    }
+}
 
 /// Make a playlist name valid as an Excel worksheet name.
 ///

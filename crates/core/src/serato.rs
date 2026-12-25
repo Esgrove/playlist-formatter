@@ -4,22 +4,15 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::Context;
-use jiff::SignedDuration;
 use jiff::civil::{DateTime, Time};
 
 use super::playlist::Playlist;
 use super::track::Track;
 use super::types::{FileFormat, PlaylistType};
-use super::utils;
+use super::utils::{self, TrackCalendar};
 
 /// Number of spaces that separate two columns in a Serato TXT header line.
 const MIN_COLUMN_SEPARATOR_SPACES: usize = 2;
-
-/// How far back a track start time can jump before it counts as the next day.
-///
-/// Tracks on two decks can start slightly out of order,
-/// but a jump of over half a day back only happens when a set continues past midnight.
-const MIDNIGHT_ROLLOVER_THRESHOLD: SignedDuration = SignedDuration::from_hours(12);
 
 /// Read a Serato CSV playlist file.
 ///
@@ -95,33 +88,11 @@ pub fn parse_serato_playlist_info(data: &BTreeMap<String, String>) -> (String, O
 /// Parse Serato track data from dictionary
 #[must_use]
 pub fn parse_serato_tracks_from_data(data: &[BTreeMap<String, String>], playlist_date: Option<DateTime>) -> Vec<Track> {
-    let mut current_date = playlist_date.map_or(utils::PLACEHOLDER_DATE, jiff::civil::DateTime::date);
-    let mut previous_start = playlist_date;
+    let mut calendar = TrackCalendar::new(playlist_date);
     let mut initial_tracks: Vec<Track> = Vec::new();
     for row in data.iter().skip(1) {
-        let start_time = parse_time(row, "start time").map(|time| {
-            let mut start = current_date.to_datetime(time);
-            // The rows only have times, so a jump far back in time means the set continued past midnight
-            if previous_start.is_some_and(|previous| previous.duration_since(start) > MIDNIGHT_ROLLOVER_THRESHOLD) {
-                current_date = current_date.tomorrow().unwrap_or(current_date);
-                start = current_date.to_datetime(time);
-            }
-            start
-        });
-        if start_time.is_some() {
-            previous_start = start_time;
-        }
-        let end_time = parse_time(row, "end time").map(|time| {
-            let end = start_time
-                .map_or(current_date, jiff::civil::DateTime::date)
-                .to_datetime(time);
-            // A track that ends before it starts was playing at midnight
-            if start_time.is_some_and(|start| end < start) {
-                end.tomorrow().unwrap_or(end)
-            } else {
-                end
-            }
-        });
+        let start_time = parse_time(row, "start time").map(|time| calendar.start_at(time));
+        let end_time = parse_time(row, "end time").map(|time| calendar.end_at(time, start_time));
         initial_tracks.push(parse_track_from_row(row, start_time, end_time));
     }
     fill_playtimes_from_next_start(&mut initial_tracks);
