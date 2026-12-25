@@ -41,7 +41,10 @@ fn run(args: Args) -> Result<()> {
     let input_file = args.file.as_deref().context("Playlist file is required")?;
     let absolute_input_path = resolve_playlist_file(input_file)?;
     let config = CliConfig::from_args(args, UserConfig::load()?);
-    let playlist = Playlist::new(&absolute_input_path)?;
+    let mut playlist = Playlist::new(&absolute_input_path)?;
+    if let Some(total) = config.total {
+        playlist.scale_play_times(total)?;
+    }
 
     if config.style == FormattingStyle::Pretty {
         print_info(&playlist);

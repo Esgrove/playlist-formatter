@@ -63,6 +63,7 @@ Options:
   -n, --numbered              Use numbered print formatting style
   -q, --quiet                 Don't print playlist
   -s, --save [<OUTPUT_FILE>]  Save formatted playlist to file
+      --total <DURATION>      Scale the play times to this total time, such as 2:00:00 or 2h
   -c, --completion <SHELL>    Print the shell completion script, or install it with --install [possible values: bash, elvish, fish, powershell, zsh]
   -I, --install               Install the shell completion script to the shell's completion directory
   -h, --help                  Print help (see more with '--help')
@@ -76,6 +77,9 @@ The output format comes from the output file extension,
 then from `--type`, and defaults to XLSX.
 Without an output path, the file is named after the playlist and saved to the default directory.
 `--default` also moves an output file given with a directory to the default directory.
+
+`--total 2h` scales the play times to add up to exactly two hours.
+It takes a value such as `2:00:00`, `2h`, or `1h 30min`.
 
 The default directory is the `save_dir` from the config file,
 then `~/Dropbox/DJ/PLAYLIST` when it exists,

@@ -7,10 +7,12 @@ use std::str::FromStr;
 
 use clap::Parser;
 use clap_complete::Shell;
+use jiff::SignedDuration;
 use strum_macros::Display;
 
 use playlist_formatter::config::UserConfig;
 use playlist_formatter::types::OutputFormat;
+use playlist_formatter::utils;
 
 /// DJ playlist formatting utility
 #[derive(Parser)]
@@ -71,6 +73,10 @@ pub struct Args {
     )]
     save: Option<Option<String>>,
 
+    /// Scale the play times to this total time, such as 2:00:00 or 2h
+    #[arg(long, value_name = "DURATION", value_parser = parse_total)]
+    total: Option<SignedDuration>,
+
     /// Print the shell completion script, or install it with --install
     #[arg(short = 'c', long, value_enum, value_name = "SHELL")]
     pub completion: Option<Shell>,
@@ -83,6 +89,8 @@ pub struct Args {
 /// Settings for one run, combined from the command line arguments and the user config file.
 #[derive(Default, Debug, Clone)]
 pub struct CliConfig {
+    /// Total time to scale the play times to.
+    pub total: Option<SignedDuration>,
     /// Put the output file in the default directory.
     pub default: bool,
     /// Overwrite an existing output file.
@@ -156,6 +164,7 @@ impl CliConfig {
         }
 
         Self {
+            total: args.total,
             force: args.force,
             default: args.default,
             quiet: args.quiet,
@@ -179,6 +188,11 @@ impl Level {
             Self::Error => log::LevelFilter::Error,
         }
     }
+}
+
+/// Parse the total time argument.
+fn parse_total(value: &str) -> Result<SignedDuration, &'static str> {
+    utils::parse_total_duration(value).ok_or("expected a duration such as 2:00:00 or 1h 30min")
 }
 
 /// Get the output format that the extension of an output path selects, if it is a supported one.

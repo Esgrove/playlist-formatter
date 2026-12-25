@@ -5527,6 +5527,7 @@ dependencies = [
  "cli-tools-common",
  "colored",
  "env_logger",
+ "jiff 1.1.1",
  "log",
  "playlist-formatter",
  "strum_macros",

@@ -116,6 +116,20 @@ fn basic_output_lists_the_tracks() {
 }
 
 #[test]
+fn total_option_scales_the_play_times() {
+    let env = TestEnv::new();
+    let output = env.run(&["--total", "2h", &fixture("serato.csv")]);
+    assert_success(&output);
+    let text = stdout(&output);
+    assert!(text.contains("Total duration: 2:00:00"), "{text}");
+
+    for arguments in [["2:00", "serato.csv"], ["2h", "rekordbox.txt"]] {
+        let output = env.run(&["--total", arguments[0], &fixture(arguments[1])]);
+        assert!(!output.status.success(), "{arguments:?}");
+    }
+}
+
+#[test]
 fn numbered_output_numbers_the_tracks() {
     let env = TestEnv::new();
     let output = env.run(&["--numbered", &fixture("serato.csv")]);
