@@ -12,11 +12,12 @@ It expects Finnish date and time formatting in the exported timestamps.
 - `Cargo.toml`: a virtual workspace with the shared package metadata, dependency versions, lints, and profiles.
 - `crates/core/`: the `playlist-formatter` package with the `playlist_formatter` library.
   It has the playlist model in `playlist.rs`, file reading in `read.rs`, file writing in `write.rs`,
-  text formatting in `text.rs`,
+  text formatting in `text.rs`, editing with undo in `document.rs`,
   the input formats in `serato.rs`, `rekordbox.rs`, and `formatted.rs`,
   the track model in `track.rs`, the format enums in `types.rs`, helpers in `utils.rs`,
   and the user config file in `config.rs`.
     - `tests/playlist_tests.rs`: integration tests parsing playlist content and the fixtures in `tests/files/`.
+    - `tests/document_tests.rs`: edits, undo, and saving of a playlist document, with property tests.
     - `tests/playlist_property_tests.rs`: proptest properties for the parsers and duration helpers.
 - `crates/cli/`: the `playfmt` binary, with its clap arguments in `cli.rs`.
     - `tests/playfmt_cli_tests.rs`: tests that run the binary with a temporary home directory and config file.

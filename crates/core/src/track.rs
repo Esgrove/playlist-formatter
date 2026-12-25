@@ -81,9 +81,9 @@ impl Track {
 impl Add<Option<SignedDuration>> for Track {
     type Output = Self;
     fn add(self, duration: Option<SignedDuration>) -> Self {
-        let play_time = self
-            .play_time
-            .map_or(duration, |time| duration.map_or(Some(time), |d| Some(time + d)));
+        let play_time = self.play_time.map_or(duration, |time| {
+            duration.map_or(Some(time), |d| Some(time.saturating_add(d)))
+        });
         Self {
             artist: self.artist,
             title: self.title,
@@ -97,7 +97,7 @@ impl Add<Option<SignedDuration>> for Track {
 impl AddAssign<SignedDuration> for Track {
     fn add_assign(&mut self, duration: SignedDuration) {
         if let Some(time) = self.play_time {
-            self.play_time = Some(time + duration);
+            self.play_time = Some(time.saturating_add(duration));
         } else {
             self.play_time = Some(duration);
         }
@@ -108,7 +108,7 @@ impl AddAssign<Option<SignedDuration>> for Track {
     fn add_assign(&mut self, duration: Option<SignedDuration>) {
         if let Some(d) = duration {
             if let Some(time) = self.play_time {
-                self.play_time = Some(time + d);
+                self.play_time = Some(time.saturating_add(d));
             } else {
                 self.play_time = Some(d);
             }
@@ -124,7 +124,9 @@ impl Add<SignedDuration> for Track {
             title: self.title,
             start_time: self.start_time,
             end_time: self.end_time,
-            play_time: self.play_time.map_or(Some(duration), |time| Some(time + duration)),
+            play_time: self
+                .play_time
+                .map_or(Some(duration), |time| Some(time.saturating_add(duration))),
         }
     }
 }

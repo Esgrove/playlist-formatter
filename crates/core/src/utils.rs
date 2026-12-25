@@ -164,6 +164,20 @@ pub fn extract_datetime_from_name(input: &str) -> Option<DateTime> {
     None
 }
 
+/// Replace the date in a playlist name with the given text, or return `None` when the name has no date.
+///
+/// This replaces the date that `extract_datetime_from_name` finds.
+#[must_use]
+pub fn replace_date_in_name(input: &str, date: &str) -> Option<String> {
+    extract_datetime_from_name(input)?;
+    let pattern = if RE_DD_MM_YYYY.is_match(input) {
+        &RE_DD_MM_YYYY
+    } else {
+        &RE_YYYY_MM_DD
+    };
+    Some(pattern.replace(input, regex::NoExpand(date)).into_owned())
+}
+
 /// Get the DJ playlist directory path in Dropbox if it exists
 #[must_use]
 pub fn dropbox_save_dir() -> Option<PathBuf> {

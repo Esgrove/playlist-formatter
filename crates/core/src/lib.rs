@@ -5,6 +5,7 @@
 //! formats them as text, and saves them as TXT, CSV, or XLSX.
 
 pub mod config;
+pub mod document;
 pub mod formatted;
 pub mod playlist;
 mod read;
