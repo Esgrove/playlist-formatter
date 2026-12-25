@@ -10,7 +10,7 @@ edition = "2024"
 authors = ["Akseli Lukkarila <esgrove@outlook.com>"]
 license = "MIT"
 repository = "https://github.com/Esgrove/playlist-formatter"
-rust-version = "1.100"
+rust-version = "1.101.0"
 
 [workspace.dependencies]
 playlist-formatter = { path = "crates/core" }
@@ -22,14 +22,14 @@ colored = "3.1.1"
 csv = "1.4.0"
 dunce = "1.0.5"
 encoding_rs_io = "0.1.8"
-env_logger = "0.11.12"
+env_logger = "0.11.13"
 home = "0.5.12"
-jiff = "1.0.3"
+jiff = "1.1.1"
 log = "0.4.35"
 proptest = "1.12.0"
 regex = "1.13.2"
-rust_xlsxwriter = { version = "0.106.0", features = ["jiff"] }
-serde = { version = "1.0.229", features = ["derive"] }
+rust_xlsxwriter = { version = "0.107.0", features = ["jiff"] }
+serde = { version = "1.0.230", features = ["derive"] }
 strum = { version = "0.28.0", features = ["derive"] }
 strum_macros = "0.28.0"
 tempfile = "3.27.0"
@@ -37,11 +37,23 @@ toml = "1.2.3"
 
 [profile.dev]
 incremental = true
+# File and line tables keep panic locations and backtraces readable without the full variable and type info.
+debug = "line-tables-only"
+
+# Dependencies are never stepped through, so they build without debug info.
+[profile.dev.package."*"]
+debug = false
 
 [profile.release]
 lto = true
 # https://doc.rust-lang.org/rustc/codegen-options/index.html#codegen-units
 codegen-units = 1
+
+# Release build that keeps debug symbols, so a profiler can name the inlined frames.
+# Build with: cargo build --profile profiling --bin <name>
+[profile.profiling]
+inherits = "release"
+debug = true
 
 [workspace.lints.rust]
 missing_docs = "warn"
