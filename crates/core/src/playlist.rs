@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use jiff::SignedDuration;
 use jiff::civil::DateTime;
 
-use super::track::Track;
+use super::track::{self, Track};
 use super::types::{FileFormat, PlaylistType};
 
 /// Holds imported playlist data
@@ -28,6 +28,39 @@ pub struct Playlist {
 }
 
 impl Playlist {
+    /// Get the time when the first track started, or `None` when no track has a start time.
+    #[must_use]
+    pub fn start_time(&self) -> Option<DateTime> {
+        self.tracks.iter().filter_map(|track| track.start_time).min()
+    }
+
+    /// Get the time when the last track stopped playing, or `None` when no track has the times for it.
+    ///
+    /// This is an estimate when the end time of the last track is not known.
+    #[must_use]
+    pub fn end_time(&self) -> Option<DateTime> {
+        self.tracks.iter().filter_map(Track::estimated_end_time).max()
+    }
+
+    /// Return true when there was a break in the set before the track with the given index.
+    ///
+    /// Compares the start time to the closest track before it that has one.
+    #[must_use]
+    pub fn has_break_before(&self, index: usize) -> bool {
+        let Some(start) = self.tracks.get(index).and_then(|track| track.start_time) else {
+            return false;
+        };
+        let mut previous_starts = self
+            .tracks
+            .iter()
+            .take(index)
+            .rev()
+            .filter_map(|track| track.start_time);
+        previous_starts
+            .next()
+            .is_some_and(|previous| track::is_break(previous, start))
+    }
+
     /// Get the sum of the track play times,
     /// or `None` when no track has one or the sum is too large to represent.
     #[must_use]

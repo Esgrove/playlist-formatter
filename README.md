@@ -10,6 +10,10 @@ It has a CLI, `playfmt`, and a desktop app for macOS and Windows, which support:
 
 CSV files are read as UTF-8, and rows that are not valid UTF-8 as Windows-1252.
 
+Some Serato exports have only the start time of each track.
+The play times are then estimated from the start of the next track,
+or as 3 minutes for the last track and for a track before a break of over 15 minutes.
+
 > **Note**: Expects Finnish time and date formatting and might not work fully in case timestamps are in a different format
 
 ## Desktop app

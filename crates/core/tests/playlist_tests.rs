@@ -18,6 +18,7 @@ use jiff::SignedDuration;
 use jiff::civil::{Time, date, time};
 
 use playlist_formatter::playlist::Playlist;
+use playlist_formatter::track::DEFAULT_PLAY_TIME;
 use playlist_formatter::types::{FileFormat, OutputFormat, PlaylistType};
 use playlist_formatter::write::{OutputFileExistsError, SaveOptions};
 
@@ -472,7 +473,11 @@ Fourth,Artist,00.05.00 EET
             next_day.at(0, 5, 0, 0)
         ]
     );
-    assert_eq!(playlist.total_duration(), Some(SignedDuration::from_secs(620)));
+    // The second track, which has no later start after it, and the last one get the default play time
+    assert_eq!(
+        playlist.total_duration(),
+        Some(SignedDuration::from_secs(620 + 2 * 180))
+    );
     Ok(())
 }
 
@@ -486,6 +491,71 @@ Third,Artist,20.00.00 EET
 ";
     let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("breaks.csv"))?;
     assert_eq!(playlist.tracks[2].start_time, Some(date(2024, 3, 9).at(20, 0, 0, 0)));
+    Ok(())
+}
+
+#[test]
+fn serato_csv_with_utc_offsets_estimates_the_times_around_a_break() -> anyhow::Result<()> {
+    let csv = "\"artist\",\"name\",\"start time\"
+\"\",\"Tanssit 25.12.2016\",\"25.12.2016 11.55.30 UTC+2\"
+\"A\",\"First\",\"23.40.26 UTC+2\"
+\"B\",\"Before\",\"23.43.03 UTC+2\"
+\"C\",\"After\",\"0.26.01 UTC+2\"
+\"D\",\"Last\",\"0.30.33 UTC+2\"
+";
+    let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("tanssit.csv"))?;
+    assert_eq!(playlist.date, Some(date(2016, 12, 25).at(11, 55, 30, 0)));
+    let seconds: Vec<_> = playlist
+        .tracks
+        .iter()
+        .map(|track| track.play_time.unwrap().as_secs())
+        .collect();
+    assert_eq!(seconds, [157, 180, 272, 180]);
+    let breaks: Vec<_> = (0..5).filter(|index| playlist.has_break_before(*index)).collect();
+    assert_eq!(breaks, [2]);
+    assert_eq!(playlist.start_time(), Some(date(2016, 12, 25).at(23, 40, 26, 0)));
+    assert_eq!(playlist.end_time(), Some(date(2016, 12, 26).at(0, 33, 33, 0)));
+    Ok(())
+}
+
+#[test]
+fn break_needs_over_15_minutes_between_the_starts() -> anyhow::Result<()> {
+    let csv = "name,artist,start time
+Set 8.3.2024,,
+One,Artist,20.00.00 EET
+Two,Artist,20.15.00 EET
+Three,Artist,20.30.01 EET
+";
+    let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("set.csv"))?;
+    assert!(!playlist.has_break_before(1));
+    assert_eq!(playlist.tracks[0].play_time, Some(SignedDuration::from_mins(15)));
+    assert!(playlist.has_break_before(2));
+    assert_eq!(playlist.tracks[1].play_time, Some(DEFAULT_PLAY_TIME));
+    Ok(())
+}
+
+#[test]
+fn same_song_is_merged_only_without_a_break() -> anyhow::Result<()> {
+    let csv = "name,artist,start time
+Set 8.3.2024,,
+Song,Artist,20.00.00 EET
+Song,Artist,20.10.00 EET
+Song,Artist,20.40.00 EET
+";
+    let playlist = Playlist::from_csv_reader(csv.as_bytes(), Path::new("set.csv"))?;
+    assert_eq!(playlist.tracks.len(), 2);
+    assert_eq!(playlist.tracks[0].play_time, Some(SignedDuration::from_mins(13)));
+    assert!(playlist.has_break_before(1));
+    Ok(())
+}
+
+#[test]
+fn playlist_without_track_times_has_no_start_end_or_breaks() -> anyhow::Result<()> {
+    let playlist = Playlist::new(&TEST_FILES_DIR.join("rekordbox.txt"))?;
+    assert_eq!(playlist.start_time(), None);
+    assert_eq!(playlist.end_time(), None);
+    assert_eq!(playlist.total_duration(), None);
+    assert!((0..playlist.tracks.len()).all(|index| !playlist.has_break_before(index)));
     Ok(())
 }
 
@@ -634,12 +704,12 @@ fn serato_csv_with_only_start_times_uses_the_next_start_time() -> anyhow::Result
         .collect();
     assert_eq!(expected.len(), playlist.tracks.len());
 
-    // The last track has no following start time, so its play time is unknown
+    // The last track has no following start time
     let (last, tracks) = playlist.tracks.split_last().unwrap();
     for (track, playtime) in tracks.iter().zip(&expected) {
         assert_eq!(track.play_time, Some(*playtime), "{track}");
     }
-    assert_eq!(last.play_time, None);
+    assert_eq!(last.play_time, Some(DEFAULT_PLAY_TIME));
     Ok(())
 }
 
@@ -802,7 +872,7 @@ fn serato_csv_with_overlapping_tracks() -> anyhow::Result<()> {
     assert_eq!(playlist.playlist_type, PlaylistType::Serato);
     assert_eq!(playlist.date, Some(date(2024, 3, 8).at(18, 38, 31, 0)));
 
-    // The track rows have their own play times, except the last track that was still playing
+    // The track rows have their own play times, except the last track that was still playing and gets the default
     let mut reader = csv::Reader::from_path(&path)?;
     let track_rows: Vec<csv::StringRecord> = reader.records().skip(1).map(Result::unwrap).collect();
     let play_times: Vec<SignedDuration> = track_rows
@@ -812,8 +882,9 @@ fn serato_csv_with_overlapping_tracks() -> anyhow::Result<()> {
         .collect();
     assert_eq!(playlist.tracks.len(), track_rows.len());
     assert_eq!(play_times.len(), track_rows.len() - 1);
-    assert_eq!(playlist.tracks.last().unwrap().play_time, None);
-    assert_eq!(playlist.total_duration(), Some(play_times.iter().copied().sum()));
+    assert_eq!(playlist.tracks.last().unwrap().play_time, Some(DEFAULT_PLAY_TIME));
+    let total = play_times.iter().copied().sum::<SignedDuration>() + DEFAULT_PLAY_TIME;
+    assert_eq!(playlist.total_duration(), Some(total));
     Ok(())
 }
 

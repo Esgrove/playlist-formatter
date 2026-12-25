@@ -6,6 +6,12 @@ use std::ops::{Add, AddAssign};
 use jiff::SignedDuration;
 use jiff::civil::DateTime;
 
+/// Play time to assume for a track when it cannot be calculated.
+pub const DEFAULT_PLAY_TIME: SignedDuration = SignedDuration::from_mins(3);
+
+/// Longest time between the start times of two consecutive tracks that does not count as a break in the set.
+pub const MAX_START_GAP: SignedDuration = SignedDuration::from_mins(15);
+
 /// Represents one played track.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Track {
@@ -56,6 +62,33 @@ impl Track {
     pub fn merge_next(&mut self, next: &Self) {
         *self += next.play_time;
         self.end_time = next.end_time;
+    }
+
+    /// Get the time when the track stopped playing, calculated from the start and play time when it is not known.
+    #[must_use]
+    pub fn estimated_end_time(&self) -> Option<DateTime> {
+        self.end_time
+            .or_else(|| self.start_time?.checked_add(self.play_time?).ok())
+    }
+
+    /// Estimate how long the track played from the start time of the next track.
+    ///
+    /// The time until the next track is not play time when there is a break between them.
+    /// The estimate is then the time until the end time of the track,
+    /// or [`DEFAULT_PLAY_TIME`] when the end time is not known.
+    /// When there is no next track that starts later, a play time that the track already has comes before the default.
+    /// Returns `None` for a track without a start time.
+    #[must_use]
+    pub fn estimate_play_time(&self, next_start: Option<DateTime>) -> Option<SignedDuration> {
+        let start = self.start_time?;
+        let time_until = |end: DateTime| Some(end.duration_since(start)).filter(SignedDuration::is_positive);
+        let until_end = self.end_time.and_then(time_until);
+        let estimate = match next_start.and_then(time_until) {
+            Some(gap) if gap <= MAX_START_GAP => Some(gap),
+            Some(_) => until_end,
+            None => until_end.or(self.play_time),
+        };
+        Some(estimate.unwrap_or(DEFAULT_PLAY_TIME))
     }
 
     /// Return true when the other track has the same artist and title, whatever their times.
@@ -135,6 +168,12 @@ impl fmt::Display for Track {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{} - {}", self.artist, self.title)
     }
+}
+
+/// Return true when the time between the start times of two consecutive tracks is long enough to be a break in the set.
+#[must_use]
+pub fn is_break(start: DateTime, next_start: DateTime) -> bool {
+    next_start.duration_since(start) > MAX_START_GAP
 }
 
 #[cfg(test)]

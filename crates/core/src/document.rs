@@ -360,19 +360,16 @@ impl PlaylistDocument {
 
     /// Calculate the play time of each track from its start time to the start of the next track.
     ///
-    /// The last track uses its end time.
-    /// A track without the times it needs, or with a next track that does not start later, keeps its play time.
+    /// The last track and a track before a break use their end time, or a default play time when it is not known.
+    /// A track without a start time keeps its play time.
+    /// See [`Track::estimate_play_time`] for the details.
     /// Returns true when any play time changed.
     pub fn recalculate_play_times(&mut self) -> bool {
         self.edit(|playlist| {
             let starts: Vec<Option<DateTime>> = playlist.tracks.iter().skip(1).map(|track| track.start_time).collect();
             for (index, track) in playlist.tracks.iter_mut().enumerate() {
-                let end = starts.get(index).map_or(track.end_time, |next_start| *next_start);
-                if let (Some(start), Some(end)) = (track.start_time, end)
-                    && end > start
-                {
-                    track.play_time = Some(end.duration_since(start));
-                }
+                let next_start = starts.get(index).copied().flatten();
+                track.play_time = track.estimate_play_time(next_start).or(track.play_time);
             }
         })
     }

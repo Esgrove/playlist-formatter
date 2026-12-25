@@ -7,7 +7,7 @@ use anyhow::Context;
 use jiff::civil::{DateTime, Time};
 
 use super::playlist::Playlist;
-use super::track::Track;
+use super::track::{self, Track};
 use super::types::{FileFormat, PlaylistType};
 use super::utils::{self, TrackCalendar};
 
@@ -103,13 +103,19 @@ pub fn parse_serato_tracks_from_data(data: &[BTreeMap<String, String>], playlist
         let end_time = parse_time(row, "end time").map(|time| calendar.end_at(time, start_time));
         initial_tracks.push(parse_track_from_row(row, start_time, end_time));
     }
-    fill_playtimes_from_next_start(&mut initial_tracks);
+    fill_missing_play_times(&mut initial_tracks);
 
-    // Remove consecutive duplicates
+    // Remove consecutive duplicates, except for a song that was played again after a break
     let mut deduped_tracks: Vec<Track> = Vec::new();
+    let mut previous_start: Option<DateTime> = None;
     for track in initial_tracks {
+        let is_after_break = previous_start
+            .zip(track.start_time)
+            .is_some_and(|(previous, start)| track::is_break(previous, start));
+        previous_start = track.start_time.or(previous_start);
         if let Some(last_track) = deduped_tracks.last_mut()
             && last_track.is_same_song(&track)
+            && !is_after_break
         {
             last_track.merge_next(&track);
             continue;
@@ -199,11 +205,10 @@ fn resolve_playlist_name_and_date(
     (name, date)
 }
 
-/// Fill in the play time of tracks that only have a start time with the time until the next track starts.
+/// Fill in an estimated play time for the tracks that have a start time but no play time.
 ///
 /// Older Serato exports have only the start time of each track.
-/// The last track has no following start time, so its play time stays unknown.
-fn fill_playtimes_from_next_start(tracks: &mut [Track]) {
+fn fill_missing_play_times(tracks: &mut [Track]) {
     let next_starts: Vec<Option<DateTime>> = tracks
         .iter()
         .skip(1)
@@ -211,13 +216,8 @@ fn fill_playtimes_from_next_start(tracks: &mut [Track]) {
         .chain(std::iter::once(None))
         .collect();
     for (track, next_start) in tracks.iter_mut().zip(next_starts) {
-        if track.play_time.is_some() || track.end_time.is_some() {
-            continue;
-        }
-        if let (Some(start), Some(next)) = (track.start_time, next_start)
-            && next > start
-        {
-            track.play_time = Some(next.duration_since(start));
+        if track.play_time.is_none() {
+            track.play_time = track.estimate_play_time(next_start);
         }
     }
 }

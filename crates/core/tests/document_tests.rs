@@ -242,6 +242,28 @@ fn recalculate_play_times_uses_the_next_start() {
 }
 
 #[test]
+fn recalculate_play_times_leaves_out_breaks() {
+    let mut document = late_night_document();
+    document.set_field(2, TrackField::StartTime, "0:30").unwrap();
+    document.set_field(2, TrackField::EndTime, "").unwrap();
+    document.set_field(2, TrackField::PlayTime, "").unwrap();
+    document.set_field(1, TrackField::PlayTime, "35:00").unwrap();
+    assert!(document.recalculate_play_times());
+    let minutes = |document: &PlaylistDocument| {
+        let tracks = document.playlist().tracks.iter();
+        tracks
+            .map(|track| track.play_time.unwrap().as_mins())
+            .collect::<Vec<_>>()
+    };
+    // The track before the break uses its end time, and the last one has only the default
+    assert_eq!(minutes(&document), [5, 7, 3]);
+
+    document.set_field(1, TrackField::EndTime, "").unwrap();
+    assert!(document.recalculate_play_times());
+    assert_eq!(minutes(&document), [5, 3, 3]);
+}
+
+#[test]
 fn undo_back_to_the_saved_version_is_unmodified() {
     let directory = TempTree::new();
     let mut document = late_night_document();
