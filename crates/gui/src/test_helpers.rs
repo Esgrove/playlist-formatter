@@ -55,10 +55,15 @@ impl TestApp {
         Self { window, view, files }
     }
 
-    /// Open the main window with a playlist that has the given content.
-    pub fn open_playlist(content: &str, cx: &mut TestAppContext) -> Self {
+    /// Open the main window with the formatted test playlist.
+    pub fn open_playlist(cx: &mut TestAppContext) -> Self {
+        Self::open_file("set 24.12.2024.csv", PLAYLIST, cx)
+    }
+
+    /// Open the main window with a playlist file that has the given content.
+    pub fn open_file(name: &str, content: &str, cx: &mut TestAppContext) -> Self {
         let app = Self::open(cx);
-        let path = app.files.file_with("set 24.12.2024.csv", content);
+        let path = app.files.file_with(name, content);
         app.update(cx, |window, cx| {
             app.view.update(cx, |view, cx| view.open_file(path, window, cx));
         });
@@ -76,6 +81,13 @@ impl TestApp {
         self.view
             .read_with(cx, |view, cx| view.playlist(cx).cloned())
             .expect("a playlist is open")
+    }
+
+    /// Select the tracks with the given indices in the table.
+    pub fn select(&self, rows: &[usize], cx: &mut TestAppContext) {
+        let table = self.view.read_with(cx, |view, _| view.table().clone());
+        table.update(cx, |table, cx| table.set_selected_rows(rows.iter().copied(), cx));
+        cx.run_until_parked();
     }
 
     /// Draw the window and run some steps in it, then wait until everything they started is done.

@@ -65,7 +65,7 @@ pub enum EditError {
 }
 
 /// A field of a track that is edited as text.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum TrackField {
     /// Artist name.
     Artist,

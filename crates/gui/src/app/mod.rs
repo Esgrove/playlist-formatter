@@ -1,5 +1,6 @@
 //! The main view: the window content and the handlers of the application actions.
 
+mod editing;
 mod files;
 mod message;
 mod render;
@@ -8,15 +9,19 @@ mod tests;
 
 #[cfg(target_os = "windows")]
 use gpui_kit::component::menu::AppMenuBar;
-use gpui_kit::{App, Context, Entity, FocusHandle, Focusable, PromptLevel, Subscription, Task, Window, WindowBounds};
+use gpui_kit::component::table::{TableEvent, TableState};
+use gpui_kit::{
+    App, AppContext as _, Context, Entity, FocusHandle, Focusable, PromptLevel, SharedString, Subscription, Task,
+    Window, WindowBounds,
+};
 
 use playlist_formatter::document::PlaylistDocument;
 use playlist_formatter::playlist::Playlist;
 
-use self::message::Message;
 use crate::menus::MenuState;
 use crate::settings::{SettingsFile, WindowSettings};
 use crate::theme::ThemePreference;
+use crate::track_table::TrackTable;
 use crate::{menus, theme};
 
 /// Name of the app in the title bar, the menus, and the dialogs.
@@ -31,16 +36,20 @@ pub struct AppView {
     focus_handle: FocusHandle,
     /// The open playlist.
     document: Option<Entity<PlaylistDocument>>,
+    /// The table of its tracks.
+    table: Entity<TableState<TrackTable>>,
+    /// Updates the window after each change to the open playlist.
+    document_subscription: Option<Subscription>,
     /// The task that reads a file to open. Dropping it cancels opening the file.
     loading: Option<Task<()>>,
     /// The message in the message bar.
-    message: Option<Message>,
+    message: Option<SharedString>,
     /// The settings and their file.
     settings: SettingsFile,
     /// The state that the menus show now.
     menu_state: MenuState,
     /// Follow the system appearance and the window size, and save the settings when the app quits.
-    _subscriptions: [Subscription; 3],
+    _subscriptions: [Subscription; 4],
     /// The menu bar in the window, since Windows has no native one.
     #[cfg(target_os = "windows")]
     menu_bar: Entity<AppMenuBar>,
@@ -55,9 +64,23 @@ impl AppView {
             window.dispatch_action(Box::new(menus::Quit), cx);
             false
         });
+        let table = cx.new(|cx| {
+            TableState::new(TrackTable::default(), window, cx)
+                .multiple(true)
+                .sortable(false)
+                .col_movable(false)
+        });
         let subscriptions = [
             cx.observe_window_appearance(window, |view, _, cx| theme::apply(view.settings.settings.theme, cx)),
-            cx.observe_window_bounds(window, |view, window, _| view.remember_window_size(window)),
+            cx.observe_window_bounds(window, |view, window, cx| {
+                view.remember_window_size(window);
+                view.fit_columns(window, cx);
+            }),
+            cx.subscribe(&table, |_, table, event, cx| {
+                if let TableEvent::ColumnWidthsChanged(widths) = event {
+                    table.update(cx, |table, _| table.delegate_mut().remember_widths(widths));
+                }
+            }),
             cx.on_app_quit(|view, _| {
                 view.settings.save();
                 async {}
@@ -66,6 +89,8 @@ impl AppView {
         let view = Self {
             focus_handle,
             document: None,
+            table,
+            document_subscription: None,
             loading: None,
             message: None,
             menu_state: MenuState::default(),
@@ -83,11 +108,44 @@ impl AppView {
         self.document.as_ref().map(|document| document.read(cx).playlist())
     }
 
+    /// Get the table of the tracks.
+    #[cfg(test)]
+    pub const fn table(&self) -> &Entity<TableState<TrackTable>> {
+        &self.table
+    }
+
     /// Change the theme.
     fn set_theme(&mut self, theme: ThemePreference, cx: &mut Context<Self>) {
         self.settings.settings.theme = theme;
         self.settings.save();
         theme::apply(theme, cx);
+        cx.notify();
+    }
+
+    /// Update everything that shows the playlist after it has changed.
+    fn document_changed(&self, window: &mut Window, cx: &mut Context<Self>) {
+        self.table
+            .update(cx, |table, cx| table.delegate_mut().update_columns(cx));
+        self.fit_columns(window, cx);
+        self.update_title(window, cx);
+        cx.notify();
+    }
+
+    /// Fit the columns to the window, and make the table read its rows and columns again.
+    fn fit_columns(&self, window: &Window, cx: &mut Context<Self>) {
+        self.table.update(cx, |table, cx| {
+            table.delegate_mut().fit_width(window.viewport_size().width);
+            table.refresh(cx);
+        });
+    }
+
+    /// Show or hide the table columns that have no values.
+    fn toggle_empty_columns(&self, window: &Window, cx: &mut Context<Self>) {
+        self.table.update(cx, |table, cx| {
+            let show = !table.delegate().shows_empty_columns();
+            table.delegate_mut().set_show_empty_columns(show, cx);
+        });
+        self.fit_columns(window, cx);
         cx.notify();
     }
 
@@ -107,6 +165,8 @@ impl AppView {
         let state = MenuState {
             theme: self.settings.settings.theme,
             recent_files: self.settings.settings.recent_files.clone(),
+            has_playlist: self.document.is_some(),
+            shows_empty_columns: self.table.read(cx).delegate().shows_empty_columns(),
         };
         if state != self.menu_state {
             menus::set_menus(&state, cx);

@@ -2,9 +2,11 @@
 
 use gpui_kit::component::Theme;
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{AppContext as _, Focusable as _, TestAppContext, px, size};
+use gpui_kit::{AppContext as _, Focusable as _, Pixels, TestAppContext, px, size};
 
-use crate::menus::{About, OpenFile, OpenRecentFile, UseDarkTheme, UseLightTheme};
+use crate::menus::{
+    About, CopyNumberedTracks, CopyTracks, OpenFile, OpenRecentFile, ToggleEmptyColumns, UseDarkTheme, UseLightTheme,
+};
 use crate::settings::SettingsFile;
 use crate::test_helpers::{PLAYLIST, SETTINGS_FILE, TestApp};
 use crate::theme::ThemePreference;
@@ -78,18 +80,63 @@ fn cancelling_the_file_dialog_changes_nothing(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn failing_to_open_keeps_the_playlist_and_shows_every_cause(cx: &mut TestAppContext) {
-    let app = TestApp::open_playlist(PLAYLIST, cx);
+    let app = TestApp::open_playlist(cx);
     let missing = app.files.join("missing.csv");
     app.dispatch(OpenRecentFile(missing.clone()), cx);
 
     app.view.read_with(cx, |view, _| {
         let message = view.message.as_ref().unwrap();
-        assert!(message.is_error);
-        assert!(message.text.contains("missing.csv"), "{}", message.text);
+        assert!(message.contains("missing.csv"), "{message}");
         assert!(!view.settings.settings.recent_files.contains(&missing));
     });
     assert_eq!(app.playlist(cx).tracks.len(), 3);
 
     app.update(cx, |window, cx| window.click("close-message", cx));
     app.view.read_with(cx, |view, _| assert_eq!(view.message, None));
+}
+
+#[gpui_kit::test]
+fn table_shows_the_tracks_and_only_columns_with_values(cx: &mut TestAppContext) {
+    let app = TestApp::open_file("set.txt", "#\tTrack Title\tArtist\n1\tOne More Time\tDaft Punk\n", cx);
+    let headers =
+        |app: &TestApp, cx: &TestAppContext| app.view.read_with(cx, |view, cx| view.table.read(cx).headers(cx));
+    assert_eq!(headers(&app, cx), ["#", "Artist", "Title"]);
+    app.dispatch(ToggleEmptyColumns, cx);
+    assert_eq!(headers(&app, cx), ["#", "Artist", "Title", "Play time", "Start", "End"]);
+}
+
+#[gpui_kit::test]
+fn columns_fill_the_window(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    for width in [900.0, 1400.0] {
+        cx.simulate_window_resize(app.window, size(px(width), px(600.0)));
+        cx.run_until_parked();
+        let total = app.view.read_with(cx, |view, cx| {
+            let table = view.table.read(cx);
+            (0..6).filter_map(|column| table.col_width(column)).sum::<Pixels>()
+        });
+        assert!(total <= px(width) && total > px(width - 20.0), "{total} of {width}");
+    }
+}
+
+#[gpui_kit::test]
+fn copying_takes_the_selection_or_else_every_track(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    let clipboard = |cx: &TestAppContext| cx.read_from_clipboard().and_then(|item| item.text()).unwrap();
+    app.dispatch(CopyNumberedTracks, cx);
+    assert_eq!(clipboard(cx).lines().count(), 3);
+
+    app.select(&[1, 2], cx);
+    app.dispatch(CopyTracks, cx);
+    assert_eq!(
+        clipboard(cx),
+        "Moloko - Sing It Back\nStardust - Music Sounds Better With You"
+    );
+}
+
+#[gpui_kit::test]
+fn copying_without_a_playlist_leaves_the_clipboard(cx: &mut TestAppContext) {
+    let app = TestApp::open(cx);
+    app.dispatch(CopyTracks, cx);
+    assert!(cx.read_from_clipboard().is_none());
 }

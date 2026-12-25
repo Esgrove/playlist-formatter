@@ -1,6 +1,7 @@
 //! Drawing the main view: the header with the toolbar, the message bar, and the empty state.
 
 use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::table::DataTable;
 use gpui_kit::component::{ActiveTheme as _, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 #[cfg(target_os = "windows")]
@@ -15,7 +16,10 @@ use playlist_formatter::types::PlaylistType;
 use playlist_formatter::utils::formatted_duration;
 
 use super::{AppView, KEY_CONTEXT};
-use crate::menus::{About, ClearRecentFiles, OpenFile, OpenRecentFile, UseDarkTheme, UseLightTheme, UseSystemTheme};
+use crate::menus::{
+    About, ClearRecentFiles, CopyNumberedTracks, CopyTracks, OpenFile, OpenRecentFile, ToggleEmptyColumns,
+    UseDarkTheme, UseLightTheme, UseSystemTheme,
+};
 use crate::theme::ThemePreference;
 
 /// Height of the menu bar in the window.
@@ -32,7 +36,7 @@ impl Render for AppView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.update_menus(cx);
         let content = if self.document.is_some() {
-            div().flex_1().into_any_element()
+            self.render_table().into_any_element()
         } else {
             self.render_empty(cx)
         };
@@ -46,6 +50,9 @@ impl Render for AppView {
                 view.open_file(action.0.clone(), window, cx);
             }))
             .on_action(cx.listener(|view, _: &ClearRecentFiles, _, cx| view.clear_recent_files(cx)))
+            .on_action(cx.listener(|view, _: &CopyTracks, _, cx| view.copy_tracks(false, cx)))
+            .on_action(cx.listener(|view, _: &CopyNumberedTracks, _, cx| view.copy_tracks(true, cx)))
+            .on_action(cx.listener(|view, _: &ToggleEmptyColumns, window, cx| view.toggle_empty_columns(window, cx)))
             .on_action(cx.listener(|view, _: &UseSystemTheme, _, cx| view.set_theme(ThemePreference::System, cx)))
             .on_action(cx.listener(|view, _: &UseLightTheme, _, cx| view.set_theme(ThemePreference::Light, cx)))
             .on_action(cx.listener(|view, _: &UseDarkTheme, _, cx| view.set_theme(ThemePreference::Dark, cx)))
@@ -73,6 +80,16 @@ impl Render for AppView {
 }
 
 impl AppView {
+    /// Draw the table of the tracks.
+    fn render_table(&self) -> impl IntoElement {
+        div().flex_1().min_h_0().child(
+            DataTable::new(&self.table)
+                .accessibility_label("Tracks")
+                .stripe(true)
+                .bordered(false),
+        )
+    }
+
     /// Draw what the window shows when no playlist is open.
     fn render_empty(&self, cx: &Context<Self>) -> AnyElement {
         let theme = cx.theme();
@@ -162,6 +179,7 @@ impl AppView {
                         div()
                             .id("details")
                             .truncate()
+                            .text_sm()
                             .text_color(theme.muted_foreground)
                             .child(details(playlist)),
                     ),

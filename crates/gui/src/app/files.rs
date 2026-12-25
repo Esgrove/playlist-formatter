@@ -3,12 +3,12 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::Context as _;
-use gpui_kit::{AppContext as _, Context, ExternalPaths, PathPromptOptions, Window};
+use gpui_kit::{AppContext as _, Context, ExternalPaths, Focusable as _, PathPromptOptions, Window};
 
 use playlist_formatter::document::PlaylistDocument;
 use playlist_formatter::playlist::Playlist;
 
-use super::{APP_TITLE, AppView, Message};
+use super::{APP_TITLE, AppView};
 
 impl AppView {
     /// Open the dropped file.
@@ -93,14 +93,18 @@ impl AppView {
 
     /// Show a playlist that was read from a file.
     fn show_playlist(&mut self, playlist: Playlist, window: &mut Window, cx: &mut Context<Self>) {
-        self.message = playlist
-            .tracks
-            .is_empty()
-            .then(|| Message::warning("The playlist has no tracks".to_string()));
+        self.message = None;
         self.remember_file(&playlist.file, cx);
         let document = cx.new(|_| PlaylistDocument::new(playlist));
+        self.table.update(cx, |table, cx| {
+            table.clear_selection(cx);
+            table.delegate_mut().set_document(document.clone(), cx);
+        });
+        self.document_subscription = Some(cx.observe_in(&document, window, |view, _, window, cx| {
+            view.document_changed(window, cx);
+        }));
         self.document = Some(document);
-        self.update_title(window, cx);
-        cx.notify();
+        self.document_changed(window, cx);
+        self.table.focus_handle(cx).focus(window, cx);
     }
 }

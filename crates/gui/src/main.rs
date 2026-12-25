@@ -1,7 +1,8 @@
 //! The Playlist Formatter desktop app: views, edits, and saves DJ playlists.
 //!
 //! This file parses the command line and opens the main window.
-//! `app` holds the main view, `menus` the actions with their shortcuts and the menu bar,
+//! `app` holds the main view, `track_table` the table of the tracks,
+//! `menus` the actions with their shortcuts and the menu bar,
 //! `settings` what the app remembers, and `theme` the colors.
 
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
@@ -17,6 +18,7 @@ mod snapshot;
 #[cfg(test)]
 mod test_helpers;
 mod theme;
+mod track_table;
 
 use std::env;
 use std::path::{self, PathBuf};

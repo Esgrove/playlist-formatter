@@ -44,6 +44,12 @@ unit_actions!(
     OpenFile,
     /// Forgets the recently opened files.
     ClearRecentFiles,
+    /// Copies the tracks as plain text lines.
+    CopyTracks,
+    /// Copies the tracks as numbered text lines.
+    CopyNumberedTracks,
+    /// Shows or hides the table columns that have no values.
+    ToggleEmptyColumns,
     /// Follows the light or dark appearance of the system.
     UseSystemTheme,
     /// Uses the light theme.
@@ -64,6 +70,10 @@ pub struct MenuState {
     pub theme: ThemePreference,
     /// The files in the Open Recent menu.
     pub recent_files: Vec<PathBuf>,
+    /// Whether a playlist is open.
+    pub has_playlist: bool,
+    /// Whether table columns without values are visible.
+    pub shows_empty_columns: bool,
 }
 
 /// Bind the shortcuts. The main view sets the menu bar, since the menus show its state.
@@ -72,6 +82,8 @@ pub fn install(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new(primary!("q"), Quit, None),
         KeyBinding::new(primary!("o"), OpenFile, None),
+        KeyBinding::new(primary!("c"), CopyTracks, None),
+        KeyBinding::new(primary!("shift-c"), CopyNumberedTracks, None),
     ]);
 }
 
@@ -104,11 +116,19 @@ pub fn set_menus(state: &MenuState, cx: &mut App) {
         file_items.extend([MenuItem::separator(), MenuItem::action("Quit", Quit)]);
     }
     menus.push(Menu::new("File").items(file_items));
-    menus.push(Menu::new("View").items([MenuItem::submenu(Menu::new("Theme").items([
-        MenuItem::action("System", UseSystemTheme).checked(state.theme == ThemePreference::System),
-        MenuItem::action("Light", UseLightTheme).checked(state.theme == ThemePreference::Light),
-        MenuItem::action("Dark", UseDarkTheme).checked(state.theme == ThemePreference::Dark),
-    ]))]));
+    menus.push(Menu::new("Edit").items([
+        MenuItem::action("Copy Tracks", CopyTracks).disabled(!state.has_playlist),
+        MenuItem::action("Copy Numbered Tracks", CopyNumberedTracks).disabled(!state.has_playlist),
+    ]));
+    menus.push(Menu::new("View").items([
+        MenuItem::action("Show Empty Columns", ToggleEmptyColumns).checked(state.shows_empty_columns),
+        MenuItem::separator(),
+        MenuItem::submenu(Menu::new("Theme").items([
+            MenuItem::action("System", UseSystemTheme).checked(state.theme == ThemePreference::System),
+            MenuItem::action("Light", UseLightTheme).checked(state.theme == ThemePreference::Light),
+            MenuItem::action("Dark", UseDarkTheme).checked(state.theme == ThemePreference::Dark),
+        ])),
+    ]));
     if !cfg!(target_os = "macos") {
         menus.push(Menu::new("Help").items([MenuItem::action(format!("About {APP_TITLE}"), About)]));
     }
