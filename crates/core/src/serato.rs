@@ -11,6 +11,11 @@ use super::track::Track;
 use super::types::{FileFormat, PlaylistType};
 use super::utils::{self, TrackCalendar};
 
+/// Formats of the playlist start time.
+///
+/// Older Serato versions do not have the comma, for example "25.12.2016 11.55.30 UTC+2".
+const PLAYLIST_DATE_FORMATS: [&str; 2] = ["%d.%m.%Y, %H.%M.%S", "%d.%m.%Y %H.%M.%S"];
+
 /// Number of spaces that separate two columns in a Serato TXT header line.
 const MIN_COLUMN_SEPARATOR_SPACES: usize = 2;
 
@@ -76,9 +81,12 @@ pub fn parse_serato_playlist_info(data: &BTreeMap<String, String>) -> (String, O
         .get("name")
         .map_or_else(String::new, std::string::ToString::to_string);
     // timestamp, for example "10.01.2019, 20.00.00 EET"
-    let mut playlist_date = data
-        .get("start time")
-        .and_then(|time| DateTime::strptime("%d.%m.%Y, %H.%M.%S", strip_time_zone_abbreviation(time)).ok());
+    let mut playlist_date = data.get("start time").and_then(|time| {
+        let time = strip_time_zone(time);
+        PLAYLIST_DATE_FORMATS
+            .iter()
+            .find_map(|format| DateTime::strptime(format, time).ok())
+    });
     if playlist_date.is_none() && !playlist_name.is_empty() {
         playlist_date = utils::extract_datetime_from_name(&playlist_name);
     }
@@ -217,17 +225,17 @@ fn fill_playtimes_from_next_start(tracks: &mut [Track]) {
 /// Parse a time of day such as "16.04.53 EEST" from the given column of a Serato row.
 fn parse_time(row: &BTreeMap<String, String>, column: &str) -> Option<Time> {
     row.get(column)
-        .and_then(|value| Time::strptime("%H.%M.%S", strip_time_zone_abbreviation(value)).ok())
+        .and_then(|value| Time::strptime("%H.%M.%S", strip_time_zone(value)).ok())
 }
 
-/// Remove the time zone abbreviation, such as "EEST", from the end of a Serato timestamp.
+/// Remove the time zone, such as "EEST" or "UTC+2", from the end of a Serato timestamp.
 ///
-/// The playlists use local time, so the abbreviation is not needed to place the tracks in time.
-fn strip_time_zone_abbreviation(value: &str) -> &str {
+/// The playlists use local time, so the time zone is not needed to place the tracks in time.
+fn strip_time_zone(value: &str) -> &str {
     let value = value.trim();
     value
         .rsplit_once(' ')
-        .filter(|(_, zone)| !zone.is_empty() && zone.chars().all(|c| c.is_ascii_alphabetic()))
+        .filter(|(_, zone)| zone.starts_with(|c: char| c.is_ascii_alphabetic()))
         .map_or(value, |(time, _)| time.trim_end())
 }
 
