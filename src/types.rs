@@ -10,7 +10,9 @@ use strum_macros::{Display, EnumIter};
 /// Playlist file type
 #[derive(Debug, Clone, PartialEq, Eq, EnumIter, Display)]
 pub enum FileFormat {
+    /// Serato or Rekordbox text export.
     Txt,
+    /// Serato CSV export, or a CSV file written by this program.
     Csv,
 }
 
@@ -18,8 +20,11 @@ pub enum FileFormat {
 #[derive(Debug, Clone, PartialEq, Eq, Default, EnumIter, Display, ValueEnum, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum OutputFormat {
+    /// Plain text with one "artist - title" line for each track
     Txt,
+    /// Comma separated values with the track times
     Csv,
+    /// Excel workbook with the track times
     #[default]
     Xlsx,
 }
@@ -30,8 +35,11 @@ pub enum OutputFormat {
 /// `Formatted` means it was already processed by this program.
 #[derive(Debug, Clone, PartialEq, Eq, Display)]
 pub enum PlaylistType {
+    /// Rekordbox export.
     Rekordbox,
+    /// Serato DJ Pro export.
     Serato,
+    /// CSV file written by this program.
     Formatted,
 }
 

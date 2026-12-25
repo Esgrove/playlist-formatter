@@ -47,6 +47,7 @@ lto = true
 codegen-units = 1
 
 [lints.rust]
+missing_docs = "warn"
 unsafe_code = "forbid"
 
 [lints.clippy]
@@ -57,8 +58,12 @@ cast_possible_truncation = "allow"
 cast_precision_loss = "allow"
 cast_sign_loss = "allow"
 
+# Suppressions must be #[expect] with a reason, so they go away once they are no longer needed.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
 cast_possible_wrap = "deny"
 char_lit_as_u8 = "deny"
+dbg_macro = "deny"
 enum_glob_use = "deny"
 exit = "deny"
 fn_to_numeric_cast = "deny"
@@ -68,6 +73,7 @@ panic = "deny"
 panic_in_result_fn = "deny"
 ptr_as_ptr = "deny"
 string_slice = "deny"
+todo = "deny"
 unchecked_time_subtraction = "deny"
 unimplemented = "deny"
 unnecessary_cast = "deny"
