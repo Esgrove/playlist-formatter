@@ -44,7 +44,7 @@ pub fn read_rekordbox_txt(
     };
 
     // Remove consecutive duplicates
-    tracks.dedup();
+    tracks.dedup_by(|track, previous| track.is_same_song(previous));
 
     Ok(Playlist {
         date,

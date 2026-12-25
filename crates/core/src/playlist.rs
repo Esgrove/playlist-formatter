@@ -205,7 +205,7 @@ impl Playlist {
         self.tracks
             .iter()
             .filter_map(|track| track.play_time)
-            .try_fold(SignedDuration::ZERO, |total, play_time| total.checked_add(play_time))
+            .try_fold(SignedDuration::ZERO, jiff::SignedDuration::checked_add)
             .filter(|total| !total.is_zero())
     }
 

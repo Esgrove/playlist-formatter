@@ -130,11 +130,9 @@ pub fn parse_serato_tracks_from_data(data: &[BTreeMap<String, String>], playlist
     let mut deduped_tracks: Vec<Track> = Vec::new();
     for track in initial_tracks {
         if let Some(last_track) = deduped_tracks.last_mut()
-            && *last_track == track
+            && last_track.is_same_song(&track)
         {
-            // Add playtime of duplicate track to previous
-            *last_track += track.play_time;
-            last_track.end_time = track.end_time;
+            last_track.merge_next(&track);
             continue;
         }
         deduped_tracks.push(track);

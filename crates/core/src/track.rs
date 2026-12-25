@@ -7,9 +7,7 @@ use jiff::SignedDuration;
 use jiff::civil::DateTime;
 
 /// Represents one played track.
-///
-/// Two tracks are equal when they have the same artist and title, whatever their times.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Track {
     /// Artist name.
     pub artist: String,
@@ -52,6 +50,18 @@ impl Track {
             end_time,
             play_time,
         }
+    }
+
+    /// Add the play time of the same song played directly after this track, and take its end time.
+    pub fn merge_next(&mut self, next: &Self) {
+        *self += next.play_time;
+        self.end_time = next.end_time;
+    }
+
+    /// Return true when the other track has the same artist and title, whatever their times.
+    #[must_use]
+    pub fn is_same_song(&self, other: &Self) -> bool {
+        self.artist == other.artist && self.title == other.title
     }
 
     /// Get the number of characters the artist name has.
@@ -119,12 +129,6 @@ impl Add<SignedDuration> for Track {
     }
 }
 
-impl PartialEq for Track {
-    fn eq(&self, other: &Self) -> bool {
-        self.artist == other.artist && self.title == other.title
-    }
-}
-
 impl fmt::Display for Track {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{} - {}", self.artist, self.title)
@@ -164,7 +168,7 @@ mod tests {
     }
 
     #[test]
-    fn equals() {
+    fn same_song_with_different_times_is_not_equal() {
         let start_time = date(2023, 1, 1).at(12, 0, 0, 0);
         let end_time = date(2023, 1, 1).at(13, 0, 0, 0);
         let play_time = SignedDuration::from_mins(2);
@@ -176,7 +180,26 @@ mod tests {
             Some(play_time),
         );
         let track2 = Track::new("Some Artist".to_string(), "Song Title (Remix)".to_string());
-        assert_eq!(track1, track2);
+        assert!(track1.is_same_song(&track2));
+        assert_ne!(track1, track2);
+        assert_eq!(track1, track1.clone());
+        assert!(!track1.is_same_song(&Track::new("Some Artist".to_string(), "Other".to_string())));
+    }
+
+    #[test]
+    fn merge_next_adds_the_play_time_and_takes_the_end_time() {
+        let start = date(2023, 1, 1).at(12, 0, 0, 0);
+        let track = |minutes: i64| {
+            let play_time = SignedDuration::from_mins(5);
+            let start = start + SignedDuration::from_mins(minutes);
+            let names = ("Artist".to_string(), "Title".to_string());
+            Track::new_with_time(names.0, names.1, Some(start), Some(start + play_time), Some(play_time))
+        };
+        let mut merged = track(0);
+        merged.merge_next(&track(5));
+        assert_eq!(merged.start_time, Some(start));
+        assert_eq!(merged.end_time, Some(start + SignedDuration::from_mins(10)));
+        assert_eq!(merged.play_time, Some(SignedDuration::from_mins(10)));
     }
 
     #[test]
