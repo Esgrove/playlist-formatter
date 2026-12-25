@@ -1,6 +1,6 @@
 //! The main view: the window content and the handlers of the application actions.
 
-mod editing;
+mod copying;
 #[cfg(test)]
 mod editing_tests;
 mod files;
@@ -51,7 +51,7 @@ pub struct AppView {
     /// The state that the menus show now.
     menu_state: MenuState,
     /// Follow the system appearance and the window size, and save the settings when the app quits.
-    _subscriptions: [Subscription; 4],
+    _subscriptions: [Subscription; 5],
     /// The menu bar in the window, since Windows has no native one.
     #[cfg(target_os = "windows")]
     menu_bar: Entity<AppMenuBar>,
@@ -78,11 +78,17 @@ impl AppView {
                 view.remember_window_size(window);
                 view.fit_columns(window, cx);
             }),
-            cx.subscribe(&table, |_, table, event, cx| {
-                if let TableEvent::ColumnWidthsChanged(widths) = event {
+            cx.subscribe(&table, |_, table, event, cx| match event {
+                TableEvent::ColumnWidthsChanged(widths) => {
                     table.update(cx, |table, _| table.delegate_mut().remember_widths(widths));
                 }
+                TableEvent::RightClickedRow(Some(row)) => {
+                    table.update(cx, |table, cx| TrackTable::select_for_menu(table, *row, cx));
+                }
+                _ => {}
             }),
+            // The menus and the toolbar show whether anything is selected
+            cx.observe(&table, |_, _, cx| cx.notify()),
             cx.on_app_quit(|view, _| {
                 view.settings.save();
                 async {}
@@ -169,6 +175,7 @@ impl AppView {
             theme: self.settings.settings.theme,
             recent_files: self.settings.settings.recent_files.clone(),
             has_playlist: self.document.is_some(),
+            selected_tracks: TrackTable::selection(self.table.read(cx), cx).len(),
             can_undo: document.is_some_and(PlaylistDocument::can_undo),
             can_redo: document.is_some_and(PlaylistDocument::can_redo),
             shows_empty_columns: self.table.read(cx).delegate().shows_empty_columns(),

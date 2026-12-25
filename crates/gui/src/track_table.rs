@@ -5,20 +5,28 @@
 //! and holds only the state of the table itself: its columns with their widths, and the cell that is being edited.
 
 mod cell_editor;
+mod commands;
 
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
 use gpui_kit::component::ActiveTheme as _;
+use gpui_kit::component::menu::PopupMenu;
 use gpui_kit::component::table::{Column, TableDelegate, TableState};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    App, ClickEvent, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Pixels, SharedString,
-    StatefulInteractiveElement as _, Styled as _, Window, div, px,
+    App, ClickEvent, Context, Div, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Pixels,
+    SharedString, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 
 use playlist_formatter::document::{PlaylistDocument, TrackField};
 
 use self::cell_editor::CellEditor;
+use self::commands::DraggedTrack;
+use crate::menus::{
+    AddTrack, CopyTracks, DuplicateTracks, EditTrack, MergeWithPrevious, MoveTracksDown, MoveTracksUp, RemoveTracks,
+    SwapArtistAndTitle,
+};
 
 /// Smallest width of the artist and title columns when they share the free width of the window.
 const MINIMUM_NAME_WIDTH: Pixels = px(200.0);
@@ -167,6 +175,12 @@ impl TrackTable {
         })
     }
 
+    /// Get a track as "artist - title".
+    fn track_label(&self, row: usize, cx: &App) -> Option<SharedString> {
+        let track = self.document.as_ref()?.read(cx).playlist().tracks.get(row)?;
+        Some(track.to_string().into())
+    }
+
     /// Get the text of a cell.
     fn text(&self, row: usize, column: usize, cx: &App) -> Option<SharedString> {
         match self.columns.get(column)? {
@@ -221,7 +235,13 @@ impl TableDelegate for TrackTable {
             .when(!kind.is_name(), |cell| cell.font_family(theme.mono_font_family.clone()))
             .child(div().w_full().truncate().children(self.text(row, column, cx)));
         match kind {
-            TrackColumn::Number => cell.text_color(theme.muted_foreground).into_any_element(),
+            TrackColumn::Number => {
+                let table = cx.entity();
+                cell.text_color(theme.muted_foreground)
+                    .cursor_grab()
+                    .on_drag(DraggedTrack { row }, move |dragged, _, _, cx| dragged.label(&table, cx))
+                    .into_any_element()
+            }
             TrackColumn::Field(field) => cell
                 .on_click(cx.listener(move |table, event: &ClickEvent, window, cx| {
                     table.delegate_mut().active_field = field;
@@ -234,6 +254,44 @@ impl TableDelegate for TrackTable {
         }
     }
 
+    fn render_tr(&mut self, row: usize, _window: &mut Window, cx: &mut Context<TableState<Self>>) -> Stateful<Div> {
+        div()
+            .id(("row", row))
+            .drag_over::<DraggedTrack>(move |style, dragged, _, cx| {
+                let style = style.border_color(cx.theme().ring);
+                match dragged.row.cmp(&row) {
+                    Ordering::Less => style.border_b_2(),
+                    Ordering::Equal => style,
+                    Ordering::Greater => style.border_t_2(),
+                }
+            })
+            .on_drop(cx.listener(move |table, dragged: &DraggedTrack, window, cx| {
+                Self::drop_tracks(table, dragged, row, window, cx);
+            }))
+    }
+
+    fn context_menu(
+        &mut self,
+        _row: usize,
+        menu: PopupMenu,
+        _window: &mut Window,
+        _cx: &mut Context<TableState<Self>>,
+    ) -> PopupMenu {
+        // The commands work on the selection, which includes the clicked track
+        menu.menu("Edit", Box::new(EditTrack))
+            .menu("Add Track Below", Box::new(AddTrack))
+            .menu("Duplicate", Box::new(DuplicateTracks))
+            .menu("Remove", Box::new(RemoveTracks))
+            .separator()
+            .menu("Move Up", Box::new(MoveTracksUp))
+            .menu("Move Down", Box::new(MoveTracksDown))
+            .separator()
+            .menu("Swap Artist and Title", Box::new(SwapArtistAndTitle))
+            .menu("Merge with Previous", Box::new(MergeWithPrevious))
+            .separator()
+            .menu("Copy", Box::new(CopyTracks))
+    }
+
     fn render_th(
         &mut self,
         column: usize,
@@ -242,7 +300,8 @@ impl TableDelegate for TrackTable {
     ) -> impl IntoElement {
         div()
             .w_full()
-            .px(CELL_PADDING)
+            // The table leaves space after the name for the handle that resizes the column
+            .pl(CELL_PADDING)
             .truncate()
             .child(self.column(column, cx).name)
     }

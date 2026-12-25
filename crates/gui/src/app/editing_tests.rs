@@ -3,10 +3,13 @@
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{ElementId, Modifiers, TestAppContext};
 
-use crate::menus::{Redo, Undo};
+use crate::menus::{
+    AddTrack, DuplicateTracks, MergeWithPrevious, RecalculatePlayTimes, Redo, SwapArtistAndTitle, Undo,
+};
 use crate::test_helpers::TestApp;
 
 /// Indices of the table columns.
+const NUMBER: usize = 0;
 const ARTIST: usize = 1;
 const TITLE: usize = 2;
 const PLAY_TIME: usize = 3;
@@ -156,6 +159,151 @@ fn arrow_keys_save_and_edit_the_same_column_of_the_next_track(cx: &mut TestAppCo
     assert_eq!(titles, ["One", "2", "Three"]);
 }
 
+#[gpui_kit::test]
+fn added_track_follows_the_selection_and_is_edited(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    app.select(&[0], cx);
+    app.dispatch(AddTrack, cx);
+    type_text(&app, "New artist", cx);
+    press(&app, "enter", cx);
+    assert_eq!(artists(&app, cx), ["Daft Punk", "New artist", "Moloko", "Stardust"]);
+
+    app.select(&[], cx);
+    app.dispatch(AddTrack, cx);
+    type_text(&app, "Last artist", cx);
+    press(&app, "enter", cx);
+    assert_eq!(
+        artists(&app, cx),
+        ["Daft Punk", "New artist", "Moloko", "Stardust", "Last artist"]
+    );
+}
+
+#[gpui_kit::test]
+fn delete_removes_the_selected_tracks_and_undo_brings_them_back(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    click(&app, 0, ARTIST, Modifiers::default(), cx);
+    let secondary = app.update(cx, |_, cx| Modifiers::secondary_key(cx));
+    click(&app, 2, ARTIST, secondary, cx);
+    press(&app, "backspace", cx);
+    assert_eq!(artists(&app, cx), ["Moloko"]);
+    assert_eq!(selected(&app, cx), [0]);
+
+    press(&app, "delete", cx);
+    assert_eq!(artists(&app, cx), Vec::<String>::new());
+    assert_eq!(selected(&app, cx), Vec::<usize>::new());
+
+    app.dispatch(Undo, cx);
+    app.dispatch(Undo, cx);
+    assert_eq!(artists(&app, cx), ["Daft Punk", "Moloko", "Stardust"]);
+}
+
+#[gpui_kit::test]
+fn copies_are_added_after_the_selection_and_selected(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    app.select(&[0, 1], cx);
+    app.dispatch(DuplicateTracks, cx);
+    assert_eq!(
+        artists(&app, cx),
+        ["Daft Punk", "Moloko", "Daft Punk", "Moloko", "Stardust"]
+    );
+    assert_eq!(selected(&app, cx), [2, 3]);
+}
+
+#[gpui_kit::test]
+fn selection_follows_the_moved_tracks(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    click(&app, 0, ARTIST, Modifiers::default(), cx);
+    for (key, order, row) in [
+        ("alt-down", ["Moloko", "Daft Punk", "Stardust"], 1),
+        ("alt-down", ["Moloko", "Stardust", "Daft Punk"], 2),
+        ("alt-down", ["Moloko", "Stardust", "Daft Punk"], 2),
+        ("alt-up", ["Moloko", "Daft Punk", "Stardust"], 1),
+        ("alt-up", ["Daft Punk", "Moloko", "Stardust"], 0),
+        ("alt-up", ["Daft Punk", "Moloko", "Stardust"], 0),
+    ] {
+        press(&app, key, cx);
+        assert_eq!(artists(&app, cx), order, "{key}");
+        assert_eq!(selected(&app, cx), [row], "{key}");
+    }
+}
+
+#[gpui_kit::test]
+fn dragging_the_number_moves_the_track(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    drag(&app, 0, 2, cx);
+    assert_eq!(artists(&app, cx), ["Moloko", "Stardust", "Daft Punk"]);
+    assert_eq!(selected(&app, cx), [2]);
+    drag(&app, 2, 0, cx);
+    assert_eq!(artists(&app, cx), ["Daft Punk", "Moloko", "Stardust"]);
+    assert_eq!(selected(&app, cx), [0]);
+}
+
+#[gpui_kit::test]
+fn dragging_a_selected_track_moves_the_whole_selection(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    app.select(&[1, 2], cx);
+    drag(&app, 1, 0, cx);
+    assert_eq!(artists(&app, cx), ["Moloko", "Stardust", "Daft Punk"]);
+    assert_eq!(selected(&app, cx), [0, 1]);
+}
+
+#[gpui_kit::test]
+fn right_click_selects_the_track_unless_it_is_selected(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    app.select(&[0, 1], cx);
+    app.update(cx, |window, cx| window.right_click(cell(1, ARTIST), cx));
+    assert_eq!(selected(&app, cx), [0, 1]);
+    press(&app, "escape", cx);
+    app.update(cx, |window, cx| window.right_click(cell(2, ARTIST), cx));
+    assert_eq!(selected(&app, cx), [2]);
+}
+
+#[gpui_kit::test]
+fn tracks_are_swapped_and_merged(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    app.select(&[1], cx);
+    app.dispatch(SwapArtistAndTitle, cx);
+    let track = app.playlist(cx).tracks[1].clone();
+    assert_eq!(
+        (track.artist.as_str(), track.title.as_str()),
+        ("Sing It Back", "Moloko")
+    );
+
+    // Merging needs exactly one track
+    app.select(&[1, 2], cx);
+    app.dispatch(MergeWithPrevious, cx);
+    assert_eq!(app.playlist(cx).tracks.len(), 3);
+
+    app.select(&[1], cx);
+    app.dispatch(MergeWithPrevious, cx);
+    assert_eq!(artists(&app, cx), ["Daft Punk", "Stardust"]);
+    assert_eq!(selected(&app, cx), [0]);
+}
+
+#[gpui_kit::test]
+fn recalculating_replaces_the_play_times(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    double_click(&app, 0, PLAY_TIME, cx);
+    type_text(&app, "59:59", cx);
+    press(&app, "enter", cx);
+    app.dispatch(RecalculatePlayTimes, cx);
+    let playlist = app.playlist(cx);
+    let start_times: Vec<_> = playlist.tracks.iter().map(|track| track.start_time.unwrap()).collect();
+    let expected = start_times[0].duration_until(start_times[1]);
+    assert_eq!(playlist.tracks[0].play_time.unwrap().as_secs(), expected.as_secs());
+}
+
+#[gpui_kit::test]
+fn invalid_cell_text_stops_the_other_commands(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    double_click(&app, 0, PLAY_TIME, cx);
+    type_text(&app, "soon", cx);
+    app.dispatch(DuplicateTracks, cx);
+    app.dispatch(AddTrack, cx);
+    assert!(is_editing(&app, cx));
+    assert_eq!(app.playlist(cx).tracks.len(), 3);
+}
+
 /// Get the element id of a table cell, which the table component makes from the row and the column.
 fn cell(row: usize, column: usize) -> ElementId {
     ("table-cell", (row as u64) << 32 | column as u64).into()
@@ -189,4 +337,16 @@ fn is_editing(app: &TestApp, cx: &mut TestAppContext) -> bool {
 fn selected(app: &TestApp, cx: &TestAppContext) -> Vec<usize> {
     app.view
         .read_with(cx, |view, cx| view.table().read(cx).selected_rows(cx))
+}
+
+fn artists(app: &TestApp, cx: &TestAppContext) -> Vec<String> {
+    let tracks = app.playlist(cx).tracks;
+    tracks.into_iter().map(|track| track.artist).collect()
+}
+
+/// Drag a track by its number onto another one.
+fn drag(app: &TestApp, from: usize, to: usize, cx: &mut TestAppContext) {
+    app.update(cx, |window, cx| {
+        window.drag_to(cell(from, NUMBER), cell(to, NUMBER), cx);
+    });
 }

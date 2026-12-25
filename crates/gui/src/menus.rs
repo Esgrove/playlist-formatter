@@ -60,6 +60,22 @@ unit_actions!(
     EditCellAbove,
     /// Saves the edited cell and edits the one below it.
     EditCellBelow,
+    /// Adds an empty track after the selected ones and edits it.
+    AddTrack,
+    /// Removes the selected tracks.
+    RemoveTracks,
+    /// Copies the selected tracks after them.
+    DuplicateTracks,
+    /// Moves the selected tracks one place towards the start.
+    MoveTracksUp,
+    /// Moves the selected tracks one place towards the end.
+    MoveTracksDown,
+    /// Swaps the artist and title of the selected tracks.
+    SwapArtistAndTitle,
+    /// Merges the selected track into the one before it.
+    MergeWithPrevious,
+    /// Calculates the play times from the start times.
+    RecalculatePlayTimes,
     /// Copies the tracks as plain text lines.
     CopyTracks,
     /// Copies the tracks as numbered text lines.
@@ -94,6 +110,8 @@ pub struct MenuState {
     pub recent_files: Vec<PathBuf>,
     /// Whether a playlist is open.
     pub has_playlist: bool,
+    /// Number of selected tracks.
+    pub selected_tracks: usize,
     /// Whether there is an edit to undo.
     pub can_undo: bool,
     /// Whether there is an undone edit to apply again.
@@ -122,6 +140,12 @@ pub fn install(cx: &mut App) {
         KeyBinding::new(primary!("shift-z"), Redo, None),
         KeyBinding::new("enter", EditTrack, Some(TABLE_CONTEXT)),
         KeyBinding::new("f2", EditTrack, Some(TABLE_CONTEXT)),
+        KeyBinding::new(primary!("shift-n"), AddTrack, None),
+        KeyBinding::new("backspace", RemoveTracks, Some(TABLE_CONTEXT)),
+        KeyBinding::new("delete", RemoveTracks, Some(TABLE_CONTEXT)),
+        KeyBinding::new(primary!("d"), DuplicateTracks, None),
+        KeyBinding::new("alt-up", MoveTracksUp, Some(TABLE_CONTEXT)),
+        KeyBinding::new("alt-down", MoveTracksDown, Some(TABLE_CONTEXT)),
         KeyBinding::new("escape", CancelCellEdit, Some(CELL_CONTEXT)),
         KeyBinding::new("tab", EditNextCell, Some(CELL_CONTEXT)),
         KeyBinding::new("shift-tab", EditPreviousCell, Some(CELL_CONTEXT)),
@@ -167,6 +191,21 @@ pub fn set_menus(state: &MenuState, cx: &mut App) {
         MenuItem::separator(),
         MenuItem::action("Copy Tracks", CopyTracks).disabled(!state.has_playlist),
         MenuItem::action("Copy Numbered Tracks", CopyNumberedTracks).disabled(!state.has_playlist),
+    ]));
+    let has_selection = state.selected_tracks > 0;
+    menus.push(Menu::new("Track").items([
+        MenuItem::action("Edit", EditTrack).disabled(!has_selection),
+        MenuItem::action("Add Track", AddTrack).disabled(!state.has_playlist),
+        MenuItem::action("Duplicate", DuplicateTracks).disabled(!has_selection),
+        MenuItem::action("Remove", RemoveTracks).disabled(!has_selection),
+        MenuItem::separator(),
+        MenuItem::action("Move Up", MoveTracksUp).disabled(!has_selection),
+        MenuItem::action("Move Down", MoveTracksDown).disabled(!has_selection),
+        MenuItem::separator(),
+        MenuItem::action("Swap Artist and Title", SwapArtistAndTitle).disabled(!has_selection),
+        MenuItem::action("Merge with Previous", MergeWithPrevious).disabled(state.selected_tracks != 1),
+        MenuItem::separator(),
+        MenuItem::action("Recalculate Play Times", RecalculatePlayTimes).disabled(!state.has_playlist),
     ]));
     menus.push(Menu::new("View").items([
         MenuItem::action("Show Empty Columns", ToggleEmptyColumns).checked(state.shows_empty_columns),
