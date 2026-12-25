@@ -123,6 +123,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "build-info"
+version = "3.0.0"
+dependencies = [
+ "jiff",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -558,6 +565,7 @@ name = "playfmt"
 version = "3.0.0"
 dependencies = [
  "anyhow",
+ "build-info",
  "clap",
  "clap_complete",
  "dunce",

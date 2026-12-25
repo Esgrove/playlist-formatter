@@ -19,6 +19,7 @@ It expects Finnish date and time formatting in the exported timestamps.
     - `tests/playlist_property_tests.rs`: proptest properties for the parsers and duration helpers.
 - `crates/cli/`: the `playfmt` binary, with its clap arguments in `cli.rs`.
     - `tests/playfmt_cli_tests.rs`: tests that run the binary with a temporary home directory and config file.
+- `crates/build-info/`: build script helper that records the version, build time, and git commit for `--version`.
 - `fuzz/`: cargo-fuzz targets for the TXT and CSV parsers, in a separate workspace that needs the nightly toolchain.
 - `playfmt.toml`: an example user config file.
 - `xtask.toml`: the test, coverage, install, and bump task groups for the cli-tools `xtask` runner.

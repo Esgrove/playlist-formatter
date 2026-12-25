@@ -23,5 +23,8 @@ strum_macros.workspace = true
 [dev-dependencies]
 tempfile.workspace = true
 
+[build-dependencies]
+build-info.workspace = true
+
 [lints]
 workspace = true

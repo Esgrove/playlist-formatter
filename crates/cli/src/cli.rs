@@ -16,7 +16,7 @@ use playlist_formatter::types::OutputFormat;
 #[derive(Parser)]
 #[command(
     author,
-    version,
+    version = env!("VERSION_INFO"),
     about,
     long_about = "DJ playlist formatting utility. Reads raw playlist files and creates a nicely formatted version.",
     arg_required_else_help = true

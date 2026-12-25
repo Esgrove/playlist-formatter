@@ -228,6 +228,18 @@ fn invalid_config_file_fails_with_its_path() {
 }
 
 #[test]
+fn version_has_the_package_version_and_build_metadata() {
+    let env = TestEnv::new();
+    let output = env.run(&["--version"]);
+    assert_success(&output);
+    let text = stdout(&output);
+    let parts: Vec<&str> = text.split_whitespace().collect();
+    // The program name, version, build time, git branch, and git commit
+    assert_eq!(parts.len(), 5, "{text}");
+    assert_eq!(parts[..2], ["playfmt", env!("CARGO_PKG_VERSION")]);
+}
+
+#[test]
 fn completion_prints_the_script() {
     let env = TestEnv::new();
     let output = env.run(&["--completion", "zsh"]);
