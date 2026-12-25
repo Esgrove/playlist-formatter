@@ -118,6 +118,9 @@ fn print_info(playlist: &Playlist) {
             |date| date.strftime("%Y.%m.%d %H:%M").to_string().magenta()
         )
     );
+    if let (Some(start), Some(end)) = (playlist.start_time(), playlist.end_time()) {
+        println!("Time: {} - {}", start.strftime("%H:%M"), end.strftime("%H:%M"));
+    }
     print!("Tracks: {}", playlist.tracks.len());
     if let Some(total) = playlist.total_duration() {
         print!(", Total duration: {}", formatted_duration(total));
