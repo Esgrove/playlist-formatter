@@ -28,7 +28,11 @@ It has a dark and a light theme, and follows the system by default.
 Open a playlist from the File menu, or drop the file on the window.
 Double-click a value to edit it, or press Enter or F2 to edit the selected track.
 Drag the number of a track to move it, and right-click a track for more commands.
-Click the playlist name to edit the name and date.
+Click the playlist name to edit the name, date, and total time.
+Changing the total time scales the play times to add up to it, for a set whose exact length is known,
+such as a radio show of two hours.
+The start times stay as they were recorded,
+and Recalculate Play Times calculates the play times from them again.
 A line between two tracks marks a break in the set, when their start times are over 15 minutes apart.
 
 Saving writes a formatted CSV, which can be opened again.

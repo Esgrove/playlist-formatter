@@ -9,7 +9,7 @@ use jiff::civil::{DateTime, date};
 use proptest::prelude::*;
 
 use playlist_formatter::document::{EditError, PlaylistDocument, TrackField};
-use playlist_formatter::playlist::Playlist;
+use playlist_formatter::playlist::{Playlist, ScaleError};
 use playlist_formatter::track::Track;
 use playlist_formatter::types::{FileFormat, OutputFormat, PlaylistType};
 
@@ -18,6 +18,7 @@ use playlist_formatter::types::{FileFormat, OutputFormat, PlaylistType};
 enum Edit {
     Field(usize, TrackField, String),
     Name(String),
+    Total(String),
     Date(Option<i16>),
     Insert(usize),
     Remove(BTreeSet<usize>),
@@ -135,7 +136,7 @@ fn set_date_outside_the_supported_years_changes_nothing() {
 fn set_details_changes_the_name_and_date_as_one_edit() {
     let mut document = late_night_document();
     let before = document.playlist().clone();
-    assert_eq!(document.set_details(" New name ", "1.2.2025"), Ok(true));
+    assert_eq!(document.set_details(" New name ", "1.2.2025", ""), Ok(true));
     assert_eq!(document.playlist().name, "New name");
     assert_eq!(document.date_text(), "01.02.2025");
     let days = before.date.unwrap().date().until(date(2025, 2, 1)).unwrap();
@@ -153,11 +154,11 @@ fn set_details_changes_the_name_and_date_as_one_edit() {
 fn set_details_accepts_the_common_date_formats() {
     for text in ["24.12.2024", "2024.12.24", "2024-12-24", " 24.12.2024 "] {
         let mut document = late_night_document();
-        document.set_details("Name", text).unwrap();
+        document.set_details("Name", text, "").unwrap();
         assert_eq!(document.date_text(), "24.12.2024", "{text}");
     }
     let mut document = late_night_document();
-    document.set_details("Name", " ").unwrap();
+    document.set_details("Name", " ", "").unwrap();
     assert_eq!(document.playlist().date, None);
     assert_eq!(document.date_text(), "");
 }
@@ -171,7 +172,7 @@ fn set_details_rejects_invalid_values_without_changes() {
         ("Name", "yesterday", EditError::InvalidDate),
         (" ", "24.12.2024", EditError::EmptyName),
     ] {
-        assert_eq!(document.set_details(name, date), Err(error), "{name:?} {date:?}");
+        assert_eq!(document.set_details(name, date, ""), Err(error), "{name:?} {date:?}");
     }
     assert!(!document.is_modified());
     assert!(!document.can_undo());
@@ -261,6 +262,37 @@ fn recalculate_play_times_leaves_out_breaks() {
     document.set_field(1, TrackField::EndTime, "").unwrap();
     assert!(document.recalculate_play_times());
     assert_eq!(minutes(&document), [5, 3, 3]);
+}
+
+#[test]
+fn set_details_scales_the_play_times_to_the_total() {
+    let mut document = late_night_document();
+    let original = document.playlist().clone();
+    assert_eq!(document.total_text(), "0:17:00");
+    assert_eq!(document.set_details("Late Night", "8.3.2024", "0:17:00"), Ok(false));
+    assert_eq!(document.set_details("Late Night", "8.3.2024", "34min"), Ok(true));
+    let tracks = &document.playlist().tracks;
+    let minutes: Vec<_> = tracks.iter().map(|track| track.play_time.unwrap().as_mins()).collect();
+    assert_eq!(minutes, [10, 14, 10]);
+    // The recorded times stay
+    for (track, original) in tracks.iter().zip(&original.tracks) {
+        assert_eq!(
+            (track.start_time, track.end_time),
+            (original.start_time, original.end_time)
+        );
+    }
+    assert!(document.undo());
+    assert_eq!(document.playlist(), &original);
+
+    for (total, error) in [
+        ("2:00", EditError::InvalidTotal),
+        ("2s", EditError::Scale(ScaleError::TotalTooShort)),
+    ] {
+        assert_eq!(document.set_details("Other", "", total), Err(error), "{total}");
+        assert_eq!(document.playlist(), &original);
+    }
+    let error = EditError::Scale(ScaleError::NoPlayTimes);
+    assert_eq!(numbered_document(2).set_details("Name", "", "2h"), Err(error));
 }
 
 #[test]
@@ -380,6 +412,7 @@ fn apply(document: &mut PlaylistDocument, edit: &Edit) {
     match edit {
         Edit::Field(index, field, text) => drop(document.set_field(*index, *field, text)),
         Edit::Name(name) => drop(document.set_name(name)),
+        Edit::Total(total) => drop(document.set_details("Late Night", "8.3.2024", total)),
         Edit::Date(year) => drop(document.set_date(year.map(|year| date(year, 2, 28)))),
         Edit::Insert(index) => drop(document.insert_track(*index, Track::default())),
         Edit::Remove(indices) => drop(document.remove_tracks(indices)),
@@ -410,6 +443,7 @@ fn edit() -> impl Strategy<Value = Edit> {
     prop_oneof![
         4 => (index(), field, text).prop_map(|(index, field, text)| Edit::Field(index, field, text)),
         1 => "\\PC{0,8}".prop_map(Edit::Name),
+        1 => "[0-3]:[0-5][0-9]:[0-5][0-9]".prop_map(Edit::Total),
         1 => proptest::option::of(-9999_i16..=9999).prop_map(Edit::Date),
         1 => index().prop_map(Edit::Insert),
         1 => indices().prop_map(Edit::Remove),
@@ -436,6 +470,28 @@ proptest! {
         while document.redo() {}
         prop_assert_eq!(document.playlist(), &edited);
         prop_assert_eq!(document.is_modified(), edited != original);
+    }
+
+    #[test]
+    fn scaled_play_times_add_up_to_the_total(
+        seconds in proptest::collection::vec(proptest::option::of(1_i64..10_000), 1..60),
+        total in 60_i64..100_000,
+    ) {
+        let mut playlist = numbered_document(seconds.len()).playlist().clone();
+        for (track, seconds) in playlist.tracks.iter_mut().zip(&seconds) {
+            track.play_time = seconds.map(SignedDuration::from_secs);
+        }
+        let result = playlist.scale_play_times(SignedDuration::from_secs(total));
+        if seconds.iter().all(Option::is_none) {
+            prop_assert_eq!(result, Err(ScaleError::NoPlayTimes));
+        } else {
+            prop_assert_eq!(result, Ok(()));
+            prop_assert_eq!(playlist.total_duration(), Some(SignedDuration::from_secs(total)));
+        }
+        for (track, seconds) in playlist.tracks.iter().zip(&seconds) {
+            prop_assert_eq!(track.play_time.is_some(), seconds.is_some());
+            prop_assert!(track.play_time.is_none_or(|play_time| play_time.as_secs() >= 1));
+        }
     }
 
     #[test]

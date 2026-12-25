@@ -208,6 +208,21 @@ pub fn parse_duration(value: &str) -> Option<SignedDuration> {
     Some(duration)
 }
 
+/// Parse the total time of a playlist, written as H:MM:SS or with units such as "2h" or "1h 30min".
+///
+/// Returns `None` for an invalid value and for one shorter than a second.
+/// A value such as "2:00" is not valid, since it could mean either hours or minutes.
+#[must_use]
+pub fn parse_total_duration(value: &str) -> Option<SignedDuration> {
+    let value = value.trim();
+    let duration = if value.contains(':') {
+        parse_duration(value).filter(|_| value.matches(':').count() == 2)
+    } else {
+        value.parse().ok()
+    };
+    duration.filter(|duration| duration.as_secs() > 0)
+}
+
 /// Convert a duration to an Excel time value, which counts days, so one hour is 1/24.
 #[must_use]
 pub fn excel_duration(duration: SignedDuration) -> f64 {
@@ -311,6 +326,20 @@ mod tests {
 
         let duration = SignedDuration::from_mins(31) + SignedDuration::from_secs(33);
         assert_eq!(formatted_duration(duration), "31:33");
+    }
+
+    #[test]
+    fn test_parse_total_duration() {
+        for value in ["2:00:00", " 2h ", "120min", "1h 60m", "7200s"] {
+            assert_eq!(
+                parse_total_duration(value),
+                Some(SignedDuration::from_hours(2)),
+                "{value}"
+            );
+        }
+        for value in ["", "2", "2:00", "0:00:00", "0h", "-2h", "1:99:00", "long"] {
+            assert_eq!(parse_total_duration(value), None, "{value}");
+        }
     }
 
     #[test]

@@ -1,11 +1,12 @@
-//! Editing the playlist name and date in place of the header text.
+//! Editing the playlist name, date, and total time in place of the header text.
 //!
-//! Enter saves both values as one edit, Escape keeps the old ones, and Tab moves between the fields.
+//! Enter saves the values as one edit, Escape keeps the old ones, and Tab moves between the fields.
 //! A value that is not valid keeps the form open with the reason, until it is corrected or cancelled.
 
 use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::{
     AppContext as _, Context, Entity, Focusable as _, InteractiveElement as _, IntoElement, ParentElement as _, Role,
@@ -16,23 +17,28 @@ use super::AppView;
 use crate::menus::{CancelEdit, EditNextField, EditPreviousField};
 use crate::track_table::TrackTable;
 
+/// Number of text fields in the form.
+const FIELD_COUNT: usize = 3;
+
 /// Key context of the form, which scopes its keys. The bindings in `menus` name it too.
 const FORM_CONTEXT: &str = "DetailsForm";
 
-/// The text fields of the playlist name and date.
+/// The text fields of the playlist name, date, and total time.
 pub(super) struct DetailsForm {
     /// The text field of the name.
     name: Entity<InputState>,
     /// The text field of the date.
     date: Entity<InputState>,
+    /// The text field of the total time, which the play times are scaled to.
+    total: Entity<InputState>,
     /// Why the values cannot be saved.
     error: Option<SharedString>,
     /// Listen to the text fields.
-    _events: [Subscription; 2],
+    _events: [Subscription; FIELD_COUNT],
 }
 
 impl AppView {
-    /// Edit the name and date of the playlist.
+    /// Edit the name, date, and total time of the playlist.
     pub(super) fn edit_details(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(document) = &self.document else {
             return;
@@ -42,16 +48,20 @@ impl AppView {
         }
         let name = document.read(cx).playlist().name.clone();
         let date = document.read(cx).date_text();
+        let document = document.clone();
         if !self.finish_cell(window, cx) {
             return;
         }
+        // Saving the cell can change the play times
+        let total = document.read(cx).total_text();
         let name = cx.new(|cx| InputState::new(window, cx).default_value(name).placeholder("Name"));
         let date = cx.new(|cx| {
             InputState::new(window, cx)
                 .default_value(date)
                 .placeholder("dd.mm.yyyy")
         });
-        let events = [&name, &date].map(|input| {
+        let total = cx.new(|cx| InputState::new(window, cx).default_value(total).placeholder("h:mm:ss"));
+        let events = [&name, &date, &total].map(|input| {
             cx.subscribe_in(input, window, |view, _, event, window, cx| match event {
                 InputEvent::PressEnter { .. } => {
                     view.finish_details(window, cx);
@@ -69,6 +79,7 @@ impl AppView {
         self.details_form = Some(DetailsForm {
             name,
             date,
+            total,
             error: None,
             _events: events,
         });
@@ -91,8 +102,10 @@ impl AppView {
             .min_w_0()
             .gap_1()
             .on_action(cx.listener(|view, _: &CancelEdit, window, cx| view.close_details(window, cx)))
-            .on_action(cx.listener(|view, _: &EditNextField, window, cx| view.switch_field(window, cx)))
-            .on_action(cx.listener(|view, _: &EditPreviousField, window, cx| view.switch_field(window, cx)))
+            .on_action(cx.listener(|view, _: &EditNextField, window, cx| view.switch_field(1, window, cx)))
+            .on_action(
+                cx.listener(|view, _: &EditPreviousField, window, cx| view.switch_field(FIELD_COUNT - 1, window, cx)),
+            )
             .child(
                 h_flex()
                     .gap_2()
@@ -107,6 +120,16 @@ impl AppView {
                             .flex_none()
                             .w(px(130.0))
                             .child(Input::new(&form.date).small().aria_label("Date")),
+                    )
+                    .child(
+                        div()
+                            .id("total-time")
+                            .flex_none()
+                            .w(px(100.0))
+                            .tooltip(|window, cx| {
+                                Tooltip::new("Total time, which the play times are scaled to").build(window, cx)
+                            })
+                            .child(Input::new(&form.total).small().aria_label("Total time")),
                     )
                     .child(
                         Button::new("save-details")
@@ -151,9 +174,10 @@ impl AppView {
         };
         let name = form.name.read(cx).value();
         let date = form.date.read(cx).value();
+        let total = form.total.read(cx).value();
         let result = document.update(cx, |document, cx| {
             cx.notify();
-            document.set_details(&name, &date)
+            document.set_details(&name, &date, &total)
         });
         if let Err(error) = result {
             form.error = Some(error.to_string().into());
@@ -171,12 +195,17 @@ impl AppView {
         cx.notify();
     }
 
-    /// Move the focus to the other field of the form.
-    fn switch_field(&self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Move the focus the given number of fields forward in the form, continuing from the first after the last.
+    fn switch_field(&self, step: usize, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(form) = &self.details_form {
-            let is_name_focused = form.name.focus_handle(cx).is_focused(window);
-            let other = if is_name_focused { &form.date } else { &form.name };
-            focus_field(other, window, cx);
+            let fields: [_; FIELD_COUNT] = [&form.name, &form.date, &form.total];
+            let focused = fields
+                .iter()
+                .position(|field| field.focus_handle(cx).is_focused(window))
+                .unwrap_or(0);
+            if let Some(field) = fields.get((focused + step) % FIELD_COUNT) {
+                focus_field(field, window, cx);
+            }
         }
     }
 }

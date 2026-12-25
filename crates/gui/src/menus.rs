@@ -62,7 +62,7 @@ unit_actions!(
     Undo,
     /// Applies the latest undone edit again.
     Redo,
-    /// Edits the playlist name and date.
+    /// Edits the playlist name, date, and total time.
     EditDetails,
     /// Edits the selected track in the table.
     EditTrack,
@@ -119,7 +119,7 @@ const TABLE_CONTEXT: &str = "DataTable && !Input";
 /// Where the keys of the edited cell apply. They replace what the text field does with them.
 const CELL_CONTEXT: &str = "TrackCellEditor > Input";
 
-/// Where the keys of the name and date fields apply.
+/// Where the keys of the name, date, and total time fields apply.
 const FORM_CONTEXT: &str = "DetailsForm > Input";
 
 /// Opens a file from the recent files.
@@ -233,7 +233,7 @@ pub fn set_menus(state: &MenuState, cx: &mut App) {
         MenuItem::action("Undo", Undo).disabled(!state.can_undo),
         MenuItem::action("Redo", Redo).disabled(!state.can_redo),
         MenuItem::separator(),
-        MenuItem::action("Name and Date", EditDetails).disabled(!state.has_playlist),
+        MenuItem::action("Name, Date, and Total Time", EditDetails).disabled(!state.has_playlist),
         MenuItem::separator(),
         MenuItem::action("Copy Tracks", CopyTracks).disabled(!state.has_playlist),
         MenuItem::action("Copy Numbered Tracks", CopyNumberedTracks).disabled(!state.has_playlist),

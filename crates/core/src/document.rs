@@ -13,7 +13,7 @@ use jiff::civil::{Date, DateTime, Time};
 use jiff::{SignedDuration, ToSpan};
 
 use super::formatted::{DATETIME_FORMAT, TIME_FORMAT};
-use super::playlist::Playlist;
+use super::playlist::{Playlist, ScaleError};
 use super::track::Track;
 use super::types::{FileFormat, PlaylistType};
 use super::utils;
@@ -66,6 +66,10 @@ pub enum EditError {
     InvalidDuration,
     /// The text is not a date.
     InvalidDate,
+    /// The text is not a total time.
+    InvalidTotal,
+    /// The play times cannot be scaled to the total time.
+    Scale(ScaleError),
     /// The playlist name is empty.
     EmptyName,
     /// The change would move a time outside the supported years.
@@ -143,6 +147,15 @@ impl PlaylistDocument {
     #[must_use]
     pub fn date_text(&self) -> String {
         date_of(self.playlist.date).map_or_else(String::new, |date| date.strftime(DATE_FORMATS[0]).to_string())
+    }
+
+    /// Get the sum of the play times as H:MM:SS to show when it is edited. An empty text means there are no play times.
+    #[must_use]
+    pub fn total_text(&self) -> String {
+        self.playlist.total_duration().map_or_else(String::new, |total| {
+            let seconds = total.as_secs();
+            format!("{}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60)
+        })
     }
 
     /// Get the path that saving can write to without asking for one.
@@ -260,24 +273,31 @@ impl PlaylistDocument {
         Ok(self.edit(|playlist| change_date(playlist, date, tracks)))
     }
 
-    /// Set the playlist name and date from text as one edit. Returns true when either one changed.
+    /// Set the playlist name, date, and total time from text as one edit. Returns true when any of them changed.
     ///
     /// An empty date text removes the date. The track times move with the date as in [`Self::set_date`].
+    /// The play times are scaled to a changed total time as in [`Playlist::scale_play_times`].
+    /// An empty total text keeps them as they are.
     ///
     /// # Errors
     /// Returns an error if the name is empty, the date text is not a date,
-    /// or a track time would move outside the supported years.
-    pub fn set_details(&mut self, name: &str, date: &str) -> Result<bool, EditError> {
+    /// a track time would move outside the supported years,
+    /// or the total text is not a total time that the play times can be scaled to.
+    pub fn set_details(&mut self, name: &str, date: &str, total: &str) -> Result<bool, EditError> {
         let name = single_line(name);
         if name.is_empty() {
             return Err(EditError::EmptyName);
         }
         let date = parse_date(date)?;
-        let tracks = self.tracks_on_date(date)?;
-        Ok(self.edit(|playlist| {
-            playlist.name = name;
-            change_date(playlist, date, tracks);
-        }))
+        let mut edited = self.playlist.clone();
+        edited.name = name;
+        change_date(&mut edited, date, self.tracks_on_date(date)?);
+        let total = total.trim();
+        if !total.is_empty() && total != self.total_text() {
+            let total = utils::parse_total_duration(total).ok_or(EditError::InvalidTotal)?;
+            edited.scale_play_times(total).map_err(EditError::Scale)?;
+        }
+        Ok(self.edit(|playlist| *playlist = edited))
     }
 
     /// Insert a track before the given index, or at the end when the index is past the last track.
@@ -498,6 +518,8 @@ impl fmt::Display for EditError {
             Self::InvalidTime => "Enter a time such as 21:30:00, or a date and time such as 2024.03.08 21:30:00",
             Self::InvalidDuration => "Enter a duration such as 3:45 or 1:02:30",
             Self::InvalidDate => "Enter a date such as 24.12.2024, or leave it empty",
+            Self::InvalidTotal => "Enter a total time such as 2:00:00 or 1h 30min",
+            Self::Scale(error) => return error.fmt(formatter),
             Self::EmptyName => "Enter a name for the playlist",
             Self::DateOutOfRange => "The date is outside the supported years",
             Self::TrackNotFound => "The track does not exist",

@@ -325,6 +325,24 @@ fn name_and_date_are_edited_in_the_header(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn total_time_in_the_header_scales_the_play_times(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    let before = app.playlist(cx);
+    app.dispatch(EditDetails, cx);
+    press(&app, "shift-tab", cx);
+    type_text(&app, "2:00", cx);
+    press(&app, "enter", cx);
+    assert!(has_element(&app, "details-error", cx));
+    type_text(&app, "2h", cx);
+    press(&app, "enter", cx);
+    assert!(!has_element(&app, "details-form", cx));
+    assert_eq!(app.playlist(cx).total_duration().unwrap().as_hours(), 2);
+
+    app.dispatch(Undo, cx);
+    assert_eq!(app.playlist(cx), before);
+}
+
+#[gpui_kit::test]
 fn escape_closes_the_name_and_date_fields(cx: &mut TestAppContext) {
     let app = TestApp::open_playlist(cx);
     let before = app.playlist(cx);
@@ -340,7 +358,7 @@ fn invalid_date_keeps_the_fields_open(cx: &mut TestAppContext) {
     let app = TestApp::open_playlist(cx);
     let before = app.playlist(cx);
     app.dispatch(EditDetails, cx);
-    press(&app, "shift-tab", cx);
+    press(&app, "tab", cx);
     type_text(&app, "32.12.2024", cx);
     press(&app, "enter", cx);
     assert!(has_element(&app, "details-error", cx));

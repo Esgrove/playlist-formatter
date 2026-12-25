@@ -47,7 +47,7 @@ pub struct AppView {
     document: Option<Entity<PlaylistDocument>>,
     /// The table of its tracks.
     table: Entity<TableState<TrackTable>>,
-    /// The name and date fields while those are edited.
+    /// The name, date, and total time fields while those are edited.
     details_form: Option<DetailsForm>,
     /// Updates the window after each change to the open playlist.
     document_subscription: Option<Subscription>,

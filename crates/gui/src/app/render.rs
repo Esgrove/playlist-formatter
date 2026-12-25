@@ -213,19 +213,19 @@ impl AppView {
             )
     }
 
-    /// Draw the playlist name and its details. A click on them edits the name and date.
+    /// Draw the playlist name and its details. A click on them edits the name, date, and total time.
     fn render_details(playlist: &Playlist, cx: &Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
         v_flex()
             .id("edit-details")
             .test_support()
             .role(Role::Button)
-            .aria_label("Edit the name and date")
+            .aria_label("Edit the name, date, and total time")
             .flex_1()
             .min_w_0()
             .gap_1()
             .cursor_text()
-            .tooltip(|window, cx| Tooltip::new("Edit the name and date").build(window, cx))
+            .tooltip(|window, cx| Tooltip::new("Edit the name, date, and total time").build(window, cx))
             .on_click(cx.listener(|view, _, window, cx| view.edit_details(window, cx)))
             .child(
                 div()
