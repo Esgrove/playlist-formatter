@@ -1,6 +1,7 @@
 //! The message bar, which tells what failed until it is closed.
 
 use anyhow::Error;
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, h_flex};
 use gpui_kit::{
@@ -23,6 +24,7 @@ impl AppView {
         let theme = cx.theme();
         h_flex()
             .id("message")
+            .test_support()
             .role(Role::Alert)
             .aria_label(message.clone())
             .flex_none()

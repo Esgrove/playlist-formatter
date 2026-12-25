@@ -4,24 +4,25 @@ use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::table::{DataTable, TableState};
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme as _, Disableable as _, IconName, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme as _, Disableable as _, Icon, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 #[cfg(target_os = "windows")]
 use gpui_kit::px;
 use gpui_kit::{
     Action, AnyElement, App, Context, ExternalPaths, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
+    ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window, assets, div,
 };
 
 use playlist_formatter::playlist::Playlist;
-use playlist_formatter::types::PlaylistType;
+use playlist_formatter::types::{OutputFormat, PlaylistType};
 use playlist_formatter::utils::formatted_duration;
 
 use super::{AppView, KEY_CONTEXT};
 use crate::menus::{
-    About, AddTrack, ClearRecentFiles, CopyNumberedTracks, CopyTracks, DuplicateTracks, EditDetails, EditTrack,
-    MergeWithPrevious, MoveTracksDown, MoveTracksUp, OpenFile, OpenRecentFile, RecalculatePlayTimes, Redo,
-    RemoveTracks, SwapArtistAndTitle, ToggleEmptyColumns, Undo, UseDarkTheme, UseLightTheme, UseSystemTheme,
+    About, AddTrack, ClearRecentFiles, CopyNumberedTracks, CopyTracks, DuplicateTracks, EditDetails, EditTrack, Export,
+    ExportCsv, ExportExcel, ExportText, MergeWithPrevious, MoveTracksDown, MoveTracksUp, OpenFile, OpenRecentFile,
+    RecalculatePlayTimes, Redo, RemoveTracks, RevealFile, Save, SaveAs, SwapArtistAndTitle, ToggleEmptyColumns, Undo,
+    UseDarkTheme, UseLightTheme, UseSystemTheme,
 };
 use crate::theme::ThemePreference;
 use crate::track_table::TrackTable;
@@ -68,6 +69,15 @@ impl Render for AppView {
                 cx,
                 TrackTable::recalculate_play_times,
             ))
+            .on_action(cx.listener(|view, _: &Save, window, cx| view.save(window, cx)))
+            .on_action(cx.listener(|view, _: &SaveAs, window, cx| view.save_as(window, cx)))
+            .on_action(cx.listener(|view, _: &Export, window, cx| view.export(None, window, cx)))
+            .on_action(cx.listener(|view, _: &ExportText, window, cx| view.export(Some(OutputFormat::Txt), window, cx)))
+            .on_action(cx.listener(|view, _: &ExportCsv, window, cx| view.export(Some(OutputFormat::Csv), window, cx)))
+            .on_action(
+                cx.listener(|view, _: &ExportExcel, window, cx| view.export(Some(OutputFormat::Xlsx), window, cx)),
+            )
+            .on_action(cx.listener(|view, _: &RevealFile, _, cx| view.reveal_file(cx)))
             .on_action(cx.listener(|view, _: &EditDetails, window, cx| view.edit_details(window, cx)))
             .on_action(cx.listener(|view, _: &CopyTracks, _, cx| view.copy_tracks(false, cx)))
             .on_action(cx.listener(|view, _: &CopyNumberedTracks, _, cx| view.copy_tracks(true, cx)))
@@ -197,7 +207,9 @@ impl AppView {
                         IconName::FolderOpen,
                         "Open a playlist",
                         OpenFile,
-                    )),
+                    ))
+                    .child(command_button("save", assets::IconName::Save, "Save", Save))
+                    .child(command_button("export", assets::IconName::Download, "Export", Export)),
             )
     }
 
@@ -235,7 +247,12 @@ impl AppView {
 }
 
 /// Make a toolbar button that shows an icon and runs an action.
-fn command_button(id: &'static str, icon: IconName, tooltip: &'static str, action: impl Action + Clone) -> Button {
+fn command_button(
+    id: &'static str,
+    icon: impl Into<Icon>,
+    tooltip: &'static str,
+    action: impl Action + Clone,
+) -> Button {
     Button::new(id)
         .ghost()
         .icon(icon)

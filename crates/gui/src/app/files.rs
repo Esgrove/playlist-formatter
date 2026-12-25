@@ -8,6 +8,7 @@ use gpui_kit::{AppContext as _, Context, ExternalPaths, Focusable as _, PathProm
 use playlist_formatter::document::PlaylistDocument;
 use playlist_formatter::playlist::Playlist;
 
+use super::saving::DiskVersion;
 use super::{APP_TITLE, AppView};
 
 impl AppView {
@@ -18,19 +19,30 @@ impl AppView {
 
     /// Read a playlist in the background and show it.
     ///
-    /// The current playlist stays open when the file cannot be read.
+    /// The current playlist stays open when the file cannot be read, or the user wants to keep its unsaved changes.
     /// Opening another file before this one is ready replaces it.
     pub fn open_file(&mut self, path: PathBuf, window: &Window, cx: &Context<Self>) {
         let reading = cx.background_spawn({
             let path = path.clone();
-            async move { Playlist::new(&path) }
+            async move {
+                // Read first, so a change during the reading is noticed when saving
+                let version = DiskVersion::read(&path);
+                Playlist::new(&path).map(|playlist| (playlist, version))
+            }
         });
         self.loading = Some(cx.spawn_in(window, async move |view, cx| {
             let playlist = reading.await;
             let _ = view.update_in(cx, |view, window, cx| {
                 view.loading = None;
                 match playlist.with_context(|| format!("Failed to open {}", path.display())) {
-                    Ok(playlist) => view.show_playlist(playlist, window, cx),
+                    Ok((playlist, version)) => view.start_dialog(window, cx, async move |view, cx| {
+                        if Self::confirm_discard(view, cx).await {
+                            // The view is gone when the window closed while the dialog was open
+                            let _ = view.update_in(cx, |view, window, cx| {
+                                view.show_playlist(playlist, version, window, cx);
+                            });
+                        }
+                    }),
                     Err(error) => {
                         view.settings.settings.remove_recent_file(&path);
                         view.settings.save();
@@ -55,12 +67,16 @@ impl AppView {
         cx.add_recent_document(path);
     }
 
-    /// Show the document in the title bar.
+    /// Show the document in the title bar, with an asterisk and the system's own mark when it has unsaved changes.
     pub(super) fn update_title(&self, window: &mut Window, cx: &Context<Self>) {
-        let Some(playlist) = self.playlist(cx) else {
+        let Some(document) = self.document.as_ref().map(|document| document.read(cx)) else {
             return;
         };
-        window.set_window_title(&format!("{} - {APP_TITLE}", playlist.name));
+        let playlist = document.playlist();
+        let is_modified = document.is_modified();
+        let mark = if is_modified { "*" } else { "" };
+        window.set_window_title(&format!("{}{mark} - {APP_TITLE}", playlist.name));
+        window.set_window_edited(is_modified);
         window.set_document_path(Some(&playlist.file));
     }
 
@@ -92,8 +108,15 @@ impl AppView {
     }
 
     /// Show a playlist that was read from a file.
-    fn show_playlist(&mut self, playlist: Playlist, window: &mut Window, cx: &mut Context<Self>) {
+    fn show_playlist(
+        &mut self,
+        playlist: Playlist,
+        version: Option<DiskVersion>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.message = None;
+        self.disk_version = version;
         self.remember_file(&playlist.file, cx);
         let document = cx.new(|_| PlaylistDocument::new(playlist));
         self.table.update(cx, |table, cx| {

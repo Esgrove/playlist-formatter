@@ -11,6 +11,7 @@
 extern crate gpui_kit as gpui;
 
 mod app;
+mod assets;
 mod menus;
 mod settings;
 #[cfg(feature = "snapshot")]
@@ -28,6 +29,8 @@ use gpui_kit::{
     AnyWindowHandle, App, AppContext as _, Bounds, Pixels, Size, TitlebarOptions, WindowBounds, WindowOptions, px, size,
 };
 use log::LevelFilter;
+
+use playlist_formatter::config::UserConfig;
 
 use crate::app::{APP_TITLE, AppView};
 use crate::settings::{SettingsFile, WindowSettings};
@@ -64,7 +67,7 @@ fn main() {
     let file = args.file.map(|file| path::absolute(&file).unwrap_or(file));
 
     gpui_kit::application()
-        .with_assets(gpui_kit::assets::Assets)
+        .with_assets(assets::Assets)
         .run(move |cx: &mut App| {
             let settings = SettingsFile::load();
             gpui_kit::init(cx);
@@ -78,9 +81,13 @@ fn main() {
 /// Open the main window with the given playlist file, and quit the app when it closes or cannot be opened.
 fn open_main_window(settings: SettingsFile, file: Option<PathBuf>, cx: &mut App) {
     let options = window_options(settings.settings.window, cx);
+    let config = UserConfig::load().unwrap_or_else(|error| {
+        log::error!("{error:#}");
+        UserConfig::default()
+    });
     let opening = gpui_kit::open_window(options, cx, move |window, cx| {
         cx.new(|cx| {
-            let mut view = AppView::new(settings, window, cx);
+            let mut view = AppView::new(settings, config, window, cx);
             if let Some(file) = file {
                 view.open_file(file, window, cx);
             }

@@ -44,6 +44,20 @@ unit_actions!(
     OpenFile,
     /// Forgets the recently opened files.
     ClearRecentFiles,
+    /// Saves the playlist as a formatted CSV.
+    Save,
+    /// Saves the playlist to another file.
+    SaveAs,
+    /// Exports the playlist in the format of the user config.
+    Export,
+    /// Exports the playlist as text.
+    ExportText,
+    /// Exports the playlist as CSV.
+    ExportCsv,
+    /// Exports the playlist as an Excel file.
+    ExportExcel,
+    /// Shows the file of the playlist in the file manager.
+    RevealFile,
     /// Undoes the latest edit.
     Undo,
     /// Applies the latest undone edit again.
@@ -92,6 +106,13 @@ unit_actions!(
     UseDarkTheme,
 );
 
+/// Name of the command that shows the file of the playlist.
+const REVEAL_LABEL: &str = if cfg!(target_os = "macos") {
+    "Show in Finder"
+} else {
+    "Show in Explorer"
+};
+
 /// Where the keys that work on tracks apply: in the table, but not while a cell is edited.
 const TABLE_CONTEXT: &str = "DataTable && !Input";
 
@@ -127,7 +148,6 @@ pub struct MenuState {
 
 /// Bind the shortcuts. The main view sets the menu bar, since the menus show its state.
 pub fn install(cx: &mut App) {
-    cx.on_action(|_: &Quit, cx: &mut App| cx.quit());
     // The text field passes these on to the table, which would change the selection under the edited cell
     let table_keys = [
         "shift-up",
@@ -141,6 +161,9 @@ pub fn install(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new(primary!("q"), Quit, None),
         KeyBinding::new(primary!("o"), OpenFile, None),
+        KeyBinding::new(primary!("s"), Save, None),
+        KeyBinding::new(primary!("shift-s"), SaveAs, None),
+        KeyBinding::new(primary!("e"), Export, None),
         KeyBinding::new(primary!("z"), Undo, None),
         KeyBinding::new(primary!("shift-z"), Redo, None),
         #[cfg(target_os = "windows")]
@@ -191,6 +214,16 @@ pub fn set_menus(state: &MenuState, cx: &mut App) {
     let mut file_items = vec![
         MenuItem::action("Open...", OpenFile),
         MenuItem::submenu(recent_files_menu(&state.recent_files)),
+        MenuItem::separator(),
+        MenuItem::action("Save", Save).disabled(!state.has_playlist),
+        MenuItem::action("Save As...", SaveAs).disabled(!state.has_playlist),
+        MenuItem::submenu(Menu::new("Export").items([
+            MenuItem::action("Text...", ExportText).disabled(!state.has_playlist),
+            MenuItem::action("CSV...", ExportCsv).disabled(!state.has_playlist),
+            MenuItem::action("Excel...", ExportExcel).disabled(!state.has_playlist),
+        ])),
+        MenuItem::separator(),
+        MenuItem::action(REVEAL_LABEL, RevealFile).disabled(!state.has_playlist),
     ];
     if !cfg!(target_os = "macos") {
         file_items.extend([MenuItem::separator(), MenuItem::action("Quit", Quit)]);

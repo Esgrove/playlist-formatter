@@ -7,6 +7,9 @@ mod editing_tests;
 mod files;
 mod message;
 mod render;
+mod saving;
+#[cfg(test)]
+mod saving_tests;
 #[cfg(test)]
 mod tests;
 
@@ -18,10 +21,12 @@ use gpui_kit::{
     Window, WindowBounds,
 };
 
+use playlist_formatter::config::UserConfig;
 use playlist_formatter::document::PlaylistDocument;
 use playlist_formatter::playlist::Playlist;
 
 use self::details_form::DetailsForm;
+use self::saving::DiskVersion;
 use crate::menus::MenuState;
 use crate::settings::{SettingsFile, WindowSettings};
 use crate::theme::ThemePreference;
@@ -48,10 +53,16 @@ pub struct AppView {
     document_subscription: Option<Subscription>,
     /// The task that reads a file to open. Dropping it cancels opening the file.
     loading: Option<Task<()>>,
+    /// The steps that wait for the answer to a dialog.
+    dialog: Option<Task<()>>,
+    /// The file of the playlist as it was last read or saved.
+    disk_version: Option<DiskVersion>,
     /// The message in the message bar.
     message: Option<SharedString>,
     /// The settings and their file.
     settings: SettingsFile,
+    /// The user config of `playfmt`, which has the defaults for saving.
+    config: UserConfig,
     /// The state that the menus show now.
     menu_state: MenuState,
     /// Follow the system appearance and the window size, and save the settings when the app quits.
@@ -63,12 +74,25 @@ pub struct AppView {
 
 impl AppView {
     /// Create the view and focus it.
-    pub fn new(settings: SettingsFile, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    pub fn new(settings: SettingsFile, config: UserConfig, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
         window.on_window_should_close(cx, |window, cx| {
             window.dispatch_action(Box::new(menus::Quit), cx);
             false
+        });
+        // A handler of the app and not of the view, since the menus also work when no window is active
+        let view = cx.weak_entity();
+        let handle = window.window_handle();
+        App::on_action(cx, move |_: &menus::Quit, cx: &mut App| {
+            let view = view.clone();
+            // The window is in use while it handles the action itself
+            cx.defer(move |cx| {
+                let quitting = handle.update(cx, |_, window, cx| view.update(cx, |view, cx| view.quit(window, cx)));
+                if !matches!(quitting, Ok(Ok(()))) {
+                    cx.quit();
+                }
+            });
         });
         let table = cx.new(|cx| {
             TableState::new(TrackTable::default(), window, cx)
@@ -105,7 +129,10 @@ impl AppView {
             details_form: None,
             document_subscription: None,
             loading: None,
+            dialog: None,
+            disk_version: None,
             message: None,
+            config,
             menu_state: MenuState::default(),
             settings,
             _subscriptions: subscriptions,

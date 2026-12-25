@@ -121,13 +121,14 @@ impl Playlist {
         write_atomically(path, content).with_context(|| format!("Failed to write '{}'", path.display()))
     }
 
-    /// Return default save directory for the playlist output file.
+    /// Get the default save directory for the playlist output file.
     ///
     /// This uses the given save directory when there is one,
     /// then the Dropbox playlist directory if it exists on disk,
     /// and then the directory of the input file.
     /// Otherwise, returns an empty path so the file will go to the current working directory.
-    fn default_save_dir(&self, save_dir: Option<&Path>) -> PathBuf {
+    #[must_use]
+    pub fn default_save_dir(&self, save_dir: Option<&Path>) -> PathBuf {
         if let Some(directory) = save_dir {
             return directory.to_path_buf();
         }

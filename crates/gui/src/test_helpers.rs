@@ -7,7 +7,9 @@ use cli_tools_common::test_support::TempTree;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Action, AnyWindowHandle, App, AppContext as _, Entity, TestAppContext, Window, WindowOptions};
 
+use playlist_formatter::config::UserConfig;
 use playlist_formatter::playlist::Playlist;
+use playlist_formatter::types::OutputFormat;
 
 use crate::app::AppView;
 use crate::settings::SettingsFile;
@@ -15,6 +17,9 @@ use crate::theme::ThemePreference;
 
 /// Path of the settings in the files of a test.
 pub const SETTINGS_FILE: &str = "data/gui-settings.json";
+
+/// Directory for saving in the files of a test, from the user config.
+pub const SAVE_DIRECTORY: &str = "saved";
 
 /// A formatted playlist with three tracks.
 pub const PLAYLIST: &str = "Artist,,Title,Time,Playtime,Start time
@@ -38,6 +43,10 @@ impl TestApp {
     pub fn open(cx: &TestAppContext) -> Self {
         let files = TempTree::new();
         let settings = SettingsFile::load_from(files.join(SETTINGS_FILE));
+        let config = UserConfig {
+            save_dir: Some(files.join(SAVE_DIRECTORY)),
+            output_format: Some(OutputFormat::Txt),
+        };
         let opened = Rc::new(RefCell::new(None));
         cx.update(|cx| {
             gpui_kit::init(cx);
@@ -45,7 +54,7 @@ impl TestApp {
             crate::menus::install(cx);
             let opening = gpui_kit::open_window(WindowOptions::default(), cx, |window, cx| {
                 window.activate_window();
-                cx.new(|cx| AppView::new(settings, window, cx))
+                cx.new(|cx| AppView::new(settings, config, window, cx))
             });
             let opened = Rc::clone(&opened);
             cx.spawn(async move |_| *opened.borrow_mut() = Some(opening.await))
