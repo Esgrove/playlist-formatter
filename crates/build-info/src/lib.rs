@@ -13,6 +13,7 @@
 //! The build script reruns when the checked out commit or the sources of its crate change,
 //! so the build time is when the sources or the commit last changed, not when the binary was linked.
 
+use std::path::Path;
 use std::process::Command;
 
 use jiff::Timestamp;
@@ -44,6 +45,7 @@ pub fn emit() {
 
 /// Reruns the build script when HEAD moves, by watching HEAD, the branch it points to, and the packed refs.
 /// The paths come from git, so they also resolve inside a worktree, where `.git` is a file.
+/// Missing files are left out, because Cargo reruns a build script on every build when a watched file does not exist.
 fn rerun_when_commit_changes() {
     let mut watched = vec![String::from("HEAD"), String::from("packed-refs")];
     let symbolic_ref = command_output("git", &["symbolic-ref", "-q", "HEAD"]);
@@ -52,7 +54,7 @@ fn rerun_when_commit_changes() {
     }
     for name in watched {
         let path = command_output("git", &["rev-parse", "--git-path", &name]);
-        if path != UNKNOWN {
+        if path != UNKNOWN && Path::new(&path).exists() {
             println!("cargo::rerun-if-changed={path}");
         }
     }
