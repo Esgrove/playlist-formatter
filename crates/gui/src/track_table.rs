@@ -94,6 +94,12 @@ impl TrackTable {
         self.show_empty_columns
     }
 
+    /// Return true when a cell is being edited.
+    #[cfg(test)]
+    pub const fn is_editing(&self) -> bool {
+        self.editor.is_some()
+    }
+
     /// Show another playlist, with only the columns that have values.
     pub fn set_document(&mut self, document: Entity<PlaylistDocument>, cx: &App) {
         self.document = Some(document);

@@ -4,7 +4,8 @@ use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{ElementId, Modifiers, TestAppContext};
 
 use crate::menus::{
-    AddTrack, DuplicateTracks, EditDetails, MergeWithPrevious, RecalculatePlayTimes, Redo, SwapArtistAndTitle, Undo,
+    AddTrack, DuplicateTracks, EditDetails, MergeWithPrevious, RecalculatePlayTimes, Redo, SwapArtistAndTitle,
+    ToggleEmptyColumns, Undo,
 };
 use crate::test_helpers::TestApp;
 
@@ -14,6 +15,7 @@ const ARTIST: usize = 1;
 const TITLE: usize = 2;
 const PLAY_TIME: usize = 3;
 const START_TIME: usize = 4;
+const END_TIME: usize = 5;
 
 #[gpui_kit::test]
 fn double_click_edits_the_cell_and_enter_saves_it(cx: &mut TestAppContext) {
@@ -361,6 +363,26 @@ fn other_commands_save_the_name_and_date_first(cx: &mut TestAppContext) {
     assert_eq!(app.playlist(cx).name, "New name");
     assert_eq!(app.playlist(cx).tracks.len(), 4);
     assert!(is_editing(&app, cx));
+}
+
+#[gpui_kit::test]
+fn hiding_empty_columns_saves_the_cell_first(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    app.dispatch(ToggleEmptyColumns, cx);
+    double_click(&app, 0, END_TIME, cx);
+    type_text(&app, "later", cx);
+    app.dispatch(ToggleEmptyColumns, cx);
+    // The invalid text would otherwise stay in a cell that nobody sees
+    assert!(has_element(&app, "cell-error", cx));
+
+    type_text(&app, "", cx);
+    press(&app, "backspace", cx);
+    app.dispatch(ToggleEmptyColumns, cx);
+    assert!(!is_editing(&app, cx));
+    let has_editor = app
+        .view
+        .read_with(cx, |view, cx| view.table().read(cx).delegate().is_editing());
+    assert!(!has_editor);
 }
 
 /// Get the element id of a table cell, which the table component makes from the row and the column.

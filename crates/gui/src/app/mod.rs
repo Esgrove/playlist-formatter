@@ -180,7 +180,11 @@ impl AppView {
     }
 
     /// Show or hide the table columns that have no values.
-    fn toggle_empty_columns(&self, window: &Window, cx: &mut Context<Self>) {
+    fn toggle_empty_columns(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // An edited cell can be in a column that disappears
+        if !self.finish_editing(window, cx) {
+            return;
+        }
         self.table.update(cx, |table, cx| {
             let show = !table.delegate().shows_empty_columns();
             table.delegate_mut().set_show_empty_columns(show, cx);
