@@ -5,12 +5,12 @@ use std::collections::BTreeMap;
 use std::env;
 use std::ffi::OsStr;
 use std::fs::File;
-use std::io::{Read, Write};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use anyhow::{Context, Result, anyhow};
-use cli_tools_common::append_extension_to_path;
+use cli_tools_common::{append_extension_to_path, write_atomically};
 use colored::Colorize;
 use csv::{Reader, ReaderBuilder};
 use encoding_rs_io::DecodeReaderBytes;
@@ -335,6 +335,8 @@ impl Playlist {
 
     /// Write playlist to given file.
     ///
+    /// A failed write leaves an existing file as it was, since the new content replaces it only once it is complete.
+    ///
     /// # Errors
     /// Returns an error if the output file exists and overwriting is not enabled,
     /// the output file extension is not a supported output format, or writing the file fails.
@@ -358,12 +360,13 @@ impl Playlist {
             .ok_or_else(|| anyhow!("Output file extension cannot be converted to string"))?
             .to_lowercase();
 
-        match extension.as_str() {
-            "csv" => self.write_csv_file(&path),
-            "txt" => self.write_txt_file(&path),
-            "xlsx" => self.write_excel_file(&path),
+        let content = match extension.as_str() {
+            "csv" => self.to_csv()?,
+            "txt" => self.to_txt().into_bytes(),
+            "xlsx" => self.to_xlsx()?,
             _ => anyhow::bail!("Unsupported file extension"),
-        }
+        };
+        write_atomically(&path, content).with_context(|| format!("Failed to write '{}'", path.display()))
     }
 
     /// Return default save directory for the playlist output file.
@@ -392,10 +395,10 @@ impl Playlist {
         })
     }
 
-    /// Write tracks to CSV file
-    fn write_csv_file(&self, filepath: &Path) -> Result<()> {
+    /// Get the content of a formatted CSV file with the tracks.
+    fn to_csv(&self) -> Result<Vec<u8>> {
         let time_format = self.track_time_format();
-        let mut writer = csv::Writer::from_path(filepath)?;
+        let mut writer = csv::Writer::from_writer(Vec::new());
         writer.write_record(formatted::HEADER)?;
         for track in &self.tracks {
             let duration = track.play_time.map_or_else(String::new, utils::formatted_duration);
@@ -425,12 +428,14 @@ impl Playlist {
                 String::new(),
             ])?;
         }
-        writer.flush()?;
-        Ok(())
+        writer
+            .into_inner()
+            .map_err(csv::IntoInnerError::into_error)
+            .context("Failed to format the CSV content")
     }
 
-    /// Write tracks to an Excel file
-    fn write_excel_file(&self, filepath: &Path) -> Result<()> {
+    /// Get the content of an Excel file with the tracks.
+    fn to_xlsx(&self) -> Result<Vec<u8>> {
         let mut workbook = Workbook::new();
         let sheet = workbook
             .add_worksheet()
@@ -483,8 +488,7 @@ impl Playlist {
 
         sheet.autofit();
 
-        workbook.save(filepath)?;
-        Ok(())
+        workbook.save_to_buffer().context("Failed to format the Excel content")
     }
 
     /// Write a track start or end time to an Excel cell.
@@ -518,13 +522,14 @@ impl Playlist {
         }
     }
 
-    /// Write tracks to a TXT file
-    fn write_txt_file(&self, filepath: &Path) -> Result<()> {
-        let mut file = File::create(filepath)?;
+    /// Get the content of a TXT file with one line for each track.
+    fn to_txt(&self) -> String {
+        let mut text = String::new();
         for track in &self.tracks {
-            file.write_all(format!("{track}\n").as_ref())?;
+            text.push_str(&track.to_string());
+            text.push('\n');
         }
-        Ok(())
+        text
     }
 
     /// Map track data to a dictionary (header key: track value).

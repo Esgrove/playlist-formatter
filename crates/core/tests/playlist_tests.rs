@@ -6,6 +6,10 @@
 )]
 
 use std::fmt::Write;
+#[cfg(unix)]
+use std::fs::File;
+#[cfg(unix)]
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
@@ -474,6 +478,48 @@ fn pretty_playlist_without_playtimes_has_no_trailing_whitespace() -> anyhow::Res
         assert_eq!(line, line.trim_end(), "trailing whitespace in {line:?}");
     }
     Ok(())
+}
+
+#[cfg(unix)]
+#[test]
+fn saving_replaces_the_old_file_instead_of_writing_into_it() -> anyhow::Result<()> {
+    for extension in ["csv", "txt", "xlsx"] {
+        let directory = TempTree::new();
+        let output = directory.file_with(&format!("playlist.{extension}"), "existing");
+        let mut old_file = File::open(&output)?;
+        serato_csv_playlist().save_to_file(&SaveOptions {
+            path: Some(output.display().to_string()),
+            overwrite: true,
+            ..SaveOptions::default()
+        })?;
+
+        // A reader of the old file still sees all of it, so an interrupted save cannot leave a partly written file
+        let mut old_content = String::new();
+        old_file.read_to_string(&mut old_content)?;
+        assert_eq!(old_content, "existing", "{extension}");
+        assert_ne!(std::fs::read(&output)?, b"existing", "{extension}");
+        assert_eq!(directory.files(), [format!("playlist.{extension}")]);
+    }
+    Ok(())
+}
+
+#[test]
+fn failed_save_leaves_nothing_behind_and_names_the_file() {
+    let directory = TempTree::with_entries(&["other.txt"]);
+    for extension in ["csv", "txt", "xlsx"] {
+        let output = directory.join("missing").join(format!("playlist.{extension}"));
+        let error = serato_csv_playlist()
+            .save_to_file(&SaveOptions {
+                path: Some(output.display().to_string()),
+                ..SaveOptions::default()
+            })
+            .unwrap_err();
+        assert!(
+            format!("{error:#}").contains(&output.display().to_string()),
+            "{error:#}"
+        );
+    }
+    assert_eq!(directory.snapshot(), ["other.txt"]);
 }
 
 /// Parse a play time such as "0:07:06" from the legacy formatted CSV.
