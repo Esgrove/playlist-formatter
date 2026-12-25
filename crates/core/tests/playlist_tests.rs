@@ -9,6 +9,7 @@ use std::fmt::Write;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 
+use cli_tools_common::test_support::TempTree;
 use jiff::SignedDuration;
 use jiff::civil::{Time, date, time};
 
@@ -335,8 +336,8 @@ fn serato_csv_without_a_date_writes_only_the_track_times_of_day() -> anyhow::Res
     assert_eq!(across.end_time.map(jiff::civil::DateTime::time), Some(time(0, 2, 0, 0)));
     assert_eq!(across.play_time, Some(SignedDuration::from_mins(4)));
 
-    let directory = tempfile::tempdir()?;
-    let output = directory.path().join("late formatted.csv");
+    let directory = TempTree::new();
+    let output = directory.join("late formatted.csv");
     playlist.save_to_file(&SaveOptions {
         path: Some(output.display().to_string()),
         format: OutputFormat::Csv,
@@ -420,10 +421,10 @@ fn serato_csv_playlist() -> Playlist {
 
 #[test]
 fn xlsx_with_a_long_playlist_name_and_invalid_sheet_characters() -> anyhow::Result<()> {
-    let directory = tempfile::tempdir()?;
+    let directory = TempTree::new();
     let mut playlist = serato_csv_playlist();
     playlist.name = "Saturday Night [Live] at The Club: Part 1/2?".to_string();
-    let output = directory.path().join("playlist.xlsx");
+    let output = directory.join("playlist.xlsx");
     playlist.save_to_file(&SaveOptions {
         path: Some(output.display().to_string()),
         format: OutputFormat::Xlsx,
@@ -446,9 +447,8 @@ fn default_output_file_name_replaces_path_separators() {
 
 #[test]
 fn overwrite_without_force_explains_the_option() -> anyhow::Result<()> {
-    let directory = tempfile::tempdir()?;
-    let output = directory.path().join("playlist.txt");
-    std::fs::write(&output, "existing")?;
+    let directory = TempTree::new();
+    let output = directory.file_with("playlist.txt", "existing");
     let playlist = serato_csv_playlist();
     let error = playlist
         .save_to_file(&SaveOptions {
@@ -523,9 +523,9 @@ fn formatted_csv_play_times() -> anyhow::Result<()> {
 
 #[test]
 fn formatted_csv_round_trip() -> anyhow::Result<()> {
-    let directory = tempfile::tempdir()?;
+    let directory = TempTree::new();
     let original = serato_csv_playlist();
-    let output = directory.path().join("Serato 30.3.2023.csv");
+    let output = directory.join("Serato 30.3.2023.csv");
     original.save_to_file(&SaveOptions {
         path: Some(output.display().to_string()),
         format: OutputFormat::Csv,

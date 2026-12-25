@@ -239,6 +239,7 @@ dependencies = [
  "jiff",
  "libc",
  "regex",
+ "tempfile",
  "trash",
  "unicode-normalization",
  "walkdir",
@@ -680,7 +681,6 @@ dependencies = [
  "log",
  "playlist-formatter",
  "strum_macros",
- "tempfile",
 ]
 
 [[package]]
@@ -703,7 +703,6 @@ dependencies = [
  "serde",
  "strum",
  "strum_macros",
- "tempfile",
  "toml",
 ]
 

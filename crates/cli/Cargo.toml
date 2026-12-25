@@ -21,7 +21,7 @@ playlist-formatter = { workspace = true, features = ["clap"] }
 strum_macros.workspace = true
 
 [dev-dependencies]
-tempfile.workspace = true
+cli-tools-common = { workspace = true, features = ["test-support"] }
 
 [build-dependencies]
 build-info.workspace = true

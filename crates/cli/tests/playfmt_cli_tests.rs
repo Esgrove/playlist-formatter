@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::LazyLock;
 
-use tempfile::TempDir;
+use cli_tools_common::test_support::TempTree;
 
 /// Path to the playlist fixtures in the tests of the core crate.
 static TEST_FILES_DIR: LazyLock<PathBuf> =
@@ -24,33 +24,32 @@ const SERATO_CSV_TRACKS: [&str; 4] = [
 
 /// Isolated environment for running `playfmt`: a temporary home directory with a config file and a save directory.
 struct TestEnv {
-    home: TempDir,
+    home: TempTree,
 }
 
 impl TestEnv {
     /// Create an environment whose config file saves playlists to the `saved` directory.
     fn new() -> Self {
         let env = Self {
-            home: TempDir::new().expect("temporary home directory"),
+            home: TempTree::with_entries(&["saved/"]),
         };
-        fs::create_dir_all(env.save_dir()).expect("save directory");
         env.write_config(&format!("save_dir = {:?}\n", env.save_dir().display().to_string()));
         env
     }
 
     /// Directory the config file saves playlists to.
     fn save_dir(&self) -> PathBuf {
-        self.home.path().join("saved")
+        self.home.join("saved")
     }
 
     /// Path of the config file.
     fn config_path(&self) -> PathBuf {
-        self.home.path().join("playfmt.toml")
+        self.home.join("playfmt.toml")
     }
 
     /// Replace the config file content.
     fn write_config(&self, content: &str) {
-        fs::write(self.config_path(), content).expect("config file");
+        self.home.file_with("playfmt.toml", content);
     }
 
     /// Run `playfmt` with the given arguments.
@@ -170,7 +169,7 @@ fn config_output_format_is_used_without_type() {
 #[test]
 fn output_path_saves_to_that_file() {
     let env = TestEnv::new();
-    let output_file = env.home.path().join("mix.csv");
+    let output_file = env.home.join("mix.csv");
     let output = env.run(&["--quiet", &fixture("serato.csv"), &output_file.display().to_string()]);
     assert_success(&output);
     assert!(output_file.is_file());
@@ -215,8 +214,7 @@ fn directory_as_the_playlist_file_fails() {
 #[test]
 fn unsupported_playlist_extension_fails() {
     let env = TestEnv::new();
-    let playlist = env.home.path().join("playlist.mp3");
-    fs::write(&playlist, "not a playlist").expect("playlist file");
+    let playlist = env.home.file_with("playlist.mp3", "not a playlist");
     let output = env.run(&[&playlist.display().to_string()]);
     assert!(!output.status.success());
     assert!(
@@ -264,5 +262,5 @@ fn completion_install_writes_to_the_home_directory() {
     let env = TestEnv::new();
     let output = env.run(&["--completion", "fish", "--install"]);
     assert_success(&output);
-    assert!(env.home.path().join(".config/fish/completions/playfmt.fish").is_file());
+    assert!(env.home.join(".config/fish/completions/playfmt.fish").is_file());
 }

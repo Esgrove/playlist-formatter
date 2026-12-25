@@ -90,6 +90,8 @@ fn expand_home_dir(path: PathBuf) -> PathBuf {
 mod test_user_config {
     use super::*;
 
+    use cli_tools_common::test_support::TempTree;
+
     #[test]
     fn empty_content_gives_the_defaults() {
         assert_eq!(UserConfig::parse("").unwrap(), UserConfig::default());
@@ -128,16 +130,15 @@ mod test_user_config {
 
     #[test]
     fn missing_file_gives_the_defaults() {
-        let directory = tempfile::tempdir().unwrap();
-        let config = UserConfig::load_from(&directory.path().join("missing.toml")).unwrap();
+        let directory = TempTree::new();
+        let config = UserConfig::load_from(&directory.join("missing.toml")).unwrap();
         assert_eq!(config, UserConfig::default());
     }
 
     #[test]
     fn invalid_file_names_the_file_in_the_error() {
-        let directory = tempfile::tempdir().unwrap();
-        let file = directory.path().join("broken.toml");
-        fs::write(&file, "save_dir = ").unwrap();
+        let directory = TempTree::new();
+        let file = directory.file_with("broken.toml", "save_dir = ");
         let error = UserConfig::load_from(&file).unwrap_err();
         assert!(format!("{error:#}").contains("broken.toml"), "{error:#}");
     }

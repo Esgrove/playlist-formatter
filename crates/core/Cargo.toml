@@ -29,8 +29,8 @@ strum_macros.workspace = true
 toml.workspace = true
 
 [dev-dependencies]
+cli-tools-common = { workspace = true, features = ["test-support"] }
 proptest.workspace = true
-tempfile.workspace = true
 
 [features]
 # Lets a clap argument take an `OutputFormat` value.
