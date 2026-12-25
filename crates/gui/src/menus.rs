@@ -48,14 +48,16 @@ unit_actions!(
     Undo,
     /// Applies the latest undone edit again.
     Redo,
+    /// Edits the playlist name and date.
+    EditDetails,
     /// Edits the selected track in the table.
     EditTrack,
-    /// Closes the edited cell and keeps its old value.
-    CancelCellEdit,
-    /// Saves the edited cell and edits the next one.
-    EditNextCell,
-    /// Saves the edited cell and edits the previous one.
-    EditPreviousCell,
+    /// Stops editing and keeps the old values.
+    CancelEdit,
+    /// Moves from the edited value to the next one.
+    EditNextField,
+    /// Moves from the edited value to the previous one.
+    EditPreviousField,
     /// Saves the edited cell and edits the one above it.
     EditCellAbove,
     /// Saves the edited cell and edits the one below it.
@@ -95,6 +97,9 @@ const TABLE_CONTEXT: &str = "DataTable && !Input";
 
 /// Where the keys of the edited cell apply. They replace what the text field does with them.
 const CELL_CONTEXT: &str = "TrackCellEditor > Input";
+
+/// Where the keys of the name and date fields apply.
+const FORM_CONTEXT: &str = "DetailsForm > Input";
 
 /// Opens a file from the recent files.
 #[derive(Debug, Clone, Default, PartialEq, Eq, gpui_kit::Action)]
@@ -138,6 +143,9 @@ pub fn install(cx: &mut App) {
         KeyBinding::new(primary!("o"), OpenFile, None),
         KeyBinding::new(primary!("z"), Undo, None),
         KeyBinding::new(primary!("shift-z"), Redo, None),
+        #[cfg(target_os = "windows")]
+        KeyBinding::new("ctrl-y", Redo, None),
+        KeyBinding::new(primary!("i"), EditDetails, None),
         KeyBinding::new("enter", EditTrack, Some(TABLE_CONTEXT)),
         KeyBinding::new("f2", EditTrack, Some(TABLE_CONTEXT)),
         KeyBinding::new(primary!("shift-n"), AddTrack, None),
@@ -146,9 +154,12 @@ pub fn install(cx: &mut App) {
         KeyBinding::new(primary!("d"), DuplicateTracks, None),
         KeyBinding::new("alt-up", MoveTracksUp, Some(TABLE_CONTEXT)),
         KeyBinding::new("alt-down", MoveTracksDown, Some(TABLE_CONTEXT)),
-        KeyBinding::new("escape", CancelCellEdit, Some(CELL_CONTEXT)),
-        KeyBinding::new("tab", EditNextCell, Some(CELL_CONTEXT)),
-        KeyBinding::new("shift-tab", EditPreviousCell, Some(CELL_CONTEXT)),
+        KeyBinding::new("escape", CancelEdit, Some(CELL_CONTEXT)),
+        KeyBinding::new("tab", EditNextField, Some(CELL_CONTEXT)),
+        KeyBinding::new("shift-tab", EditPreviousField, Some(CELL_CONTEXT)),
+        KeyBinding::new("escape", CancelEdit, Some(FORM_CONTEXT)),
+        KeyBinding::new("tab", EditNextField, Some(FORM_CONTEXT)),
+        KeyBinding::new("shift-tab", EditPreviousField, Some(FORM_CONTEXT)),
         KeyBinding::new("up", EditCellAbove, Some(CELL_CONTEXT)),
         KeyBinding::new("down", EditCellBelow, Some(CELL_CONTEXT)),
         KeyBinding::new(primary!("c"), CopyTracks, None),
@@ -188,6 +199,8 @@ pub fn set_menus(state: &MenuState, cx: &mut App) {
     menus.push(Menu::new("Edit").items([
         MenuItem::action("Undo", Undo).disabled(!state.can_undo),
         MenuItem::action("Redo", Redo).disabled(!state.can_redo),
+        MenuItem::separator(),
+        MenuItem::action("Name and Date", EditDetails).disabled(!state.has_playlist),
         MenuItem::separator(),
         MenuItem::action("Copy Tracks", CopyTracks).disabled(!state.has_playlist),
         MenuItem::action("Copy Numbered Tracks", CopyNumberedTracks).disabled(!state.has_playlist),

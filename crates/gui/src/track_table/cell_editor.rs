@@ -18,7 +18,7 @@ use gpui_kit::{
 use playlist_formatter::document::TrackField;
 
 use super::{TrackColumn, TrackTable};
-use crate::menus::{CancelCellEdit, EditCellAbove, EditCellBelow, EditNextCell, EditPreviousCell};
+use crate::menus::{CancelEdit, EditCellAbove, EditCellBelow, EditNextField, EditPreviousField};
 
 /// Key context of the edited cell, which scopes its keys. The bindings in `menus` name it too.
 const EDITOR_CONTEXT: &str = "TrackCellEditor";
@@ -152,11 +152,11 @@ impl TrackTable {
             .bg(theme.table_even)
             .border_1()
             .border_color(border_color)
-            .on_action(cx.listener(|table, _: &CancelCellEdit, window, cx| Self::cancel_editing(table, window, cx)))
-            .on_action(cx.listener(|table, _: &EditNextCell, window, cx| {
+            .on_action(cx.listener(|table, _: &CancelEdit, window, cx| Self::cancel_editing(table, window, cx)))
+            .on_action(cx.listener(|table, _: &EditNextField, window, cx| {
                 Self::edit_adjacent(table, true, window, cx);
             }))
-            .on_action(cx.listener(|table, _: &EditPreviousCell, window, cx| {
+            .on_action(cx.listener(|table, _: &EditPreviousField, window, cx| {
                 Self::edit_adjacent(table, false, window, cx);
             }))
             .on_action(cx.listener(|table, _: &EditCellBelow, window, cx| {

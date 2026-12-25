@@ -1,6 +1,7 @@
 //! The main view: the window content and the handlers of the application actions.
 
 mod copying;
+mod details_form;
 #[cfg(test)]
 mod editing_tests;
 mod files;
@@ -20,6 +21,7 @@ use gpui_kit::{
 use playlist_formatter::document::PlaylistDocument;
 use playlist_formatter::playlist::Playlist;
 
+use self::details_form::DetailsForm;
 use crate::menus::MenuState;
 use crate::settings::{SettingsFile, WindowSettings};
 use crate::theme::ThemePreference;
@@ -40,6 +42,8 @@ pub struct AppView {
     document: Option<Entity<PlaylistDocument>>,
     /// The table of its tracks.
     table: Entity<TableState<TrackTable>>,
+    /// The name and date fields while those are edited.
+    details_form: Option<DetailsForm>,
     /// Updates the window after each change to the open playlist.
     document_subscription: Option<Subscription>,
     /// The task that reads a file to open. Dropping it cancels opening the file.
@@ -98,6 +102,7 @@ impl AppView {
             focus_handle,
             document: None,
             table,
+            details_form: None,
             document_subscription: None,
             loading: None,
             message: None,

@@ -104,6 +104,7 @@ impl AppView {
             view.document_changed(window, cx);
         }));
         self.document = Some(document);
+        self.details_form = None;
         self.document_changed(window, cx);
         self.table.focus_handle(cx).focus(window, cx);
     }

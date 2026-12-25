@@ -1,14 +1,16 @@
 //! Drawing the main view: the header with the toolbar, the message bar, and the empty state.
 
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::table::{DataTable, TableState};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme as _, Disableable as _, IconName, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 #[cfg(target_os = "windows")]
 use gpui_kit::px;
 use gpui_kit::{
-    Action, AnyElement, App, Context, Entity, ExternalPaths, FontWeight, InteractiveElement as _, IntoElement,
-    ParentElement as _, Render, SharedString, Styled as _, Window, div,
+    Action, AnyElement, App, Context, ExternalPaths, FontWeight, InteractiveElement as _, IntoElement,
+    ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
 };
 
 use playlist_formatter::playlist::Playlist;
@@ -17,9 +19,9 @@ use playlist_formatter::utils::formatted_duration;
 
 use super::{AppView, KEY_CONTEXT};
 use crate::menus::{
-    About, AddTrack, ClearRecentFiles, CopyNumberedTracks, CopyTracks, DuplicateTracks, EditTrack, MergeWithPrevious,
-    MoveTracksDown, MoveTracksUp, OpenFile, OpenRecentFile, RecalculatePlayTimes, Redo, RemoveTracks,
-    SwapArtistAndTitle, ToggleEmptyColumns, Undo, UseDarkTheme, UseLightTheme, UseSystemTheme,
+    About, AddTrack, ClearRecentFiles, CopyNumberedTracks, CopyTracks, DuplicateTracks, EditDetails, EditTrack,
+    MergeWithPrevious, MoveTracksDown, MoveTracksUp, OpenFile, OpenRecentFile, RecalculatePlayTimes, Redo,
+    RemoveTracks, SwapArtistAndTitle, ToggleEmptyColumns, Undo, UseDarkTheme, UseLightTheme, UseSystemTheme,
 };
 use crate::theme::ThemePreference;
 use crate::track_table::TrackTable;
@@ -52,32 +54,21 @@ impl Render for AppView {
                 view.open_file(action.0.clone(), window, cx);
             }))
             .on_action(cx.listener(|view, _: &ClearRecentFiles, _, cx| view.clear_recent_files(cx)))
-            .on_action(table_command::<Undo>(&self.table, TrackTable::undo))
-            .on_action(table_command::<Redo>(&self.table, TrackTable::redo))
-            .on_action(table_command::<EditTrack>(&self.table, TrackTable::edit_selected))
-            .on_action(table_command::<AddTrack>(&self.table, TrackTable::add_track))
-            .on_action(table_command::<RemoveTracks>(&self.table, TrackTable::remove_selected))
-            .on_action(table_command::<DuplicateTracks>(
-                &self.table,
-                TrackTable::duplicate_selected,
-            ))
-            .on_action(table_command::<MoveTracksUp>(&self.table, TrackTable::move_selected_up))
-            .on_action(table_command::<MoveTracksDown>(
-                &self.table,
-                TrackTable::move_selected_down,
-            ))
-            .on_action(table_command::<SwapArtistAndTitle>(
-                &self.table,
-                TrackTable::swap_selected,
-            ))
-            .on_action(table_command::<MergeWithPrevious>(
-                &self.table,
-                TrackTable::merge_selected,
-            ))
+            .on_action(table_command::<Undo>(cx, TrackTable::undo))
+            .on_action(table_command::<Redo>(cx, TrackTable::redo))
+            .on_action(table_command::<EditTrack>(cx, TrackTable::edit_selected))
+            .on_action(table_command::<AddTrack>(cx, TrackTable::add_track))
+            .on_action(table_command::<RemoveTracks>(cx, TrackTable::remove_selected))
+            .on_action(table_command::<DuplicateTracks>(cx, TrackTable::duplicate_selected))
+            .on_action(table_command::<MoveTracksUp>(cx, TrackTable::move_selected_up))
+            .on_action(table_command::<MoveTracksDown>(cx, TrackTable::move_selected_down))
+            .on_action(table_command::<SwapArtistAndTitle>(cx, TrackTable::swap_selected))
+            .on_action(table_command::<MergeWithPrevious>(cx, TrackTable::merge_selected))
             .on_action(table_command::<RecalculatePlayTimes>(
-                &self.table,
+                cx,
                 TrackTable::recalculate_play_times,
             ))
+            .on_action(cx.listener(|view, _: &EditDetails, window, cx| view.edit_details(window, cx)))
             .on_action(cx.listener(|view, _: &CopyTracks, _, cx| view.copy_tracks(false, cx)))
             .on_action(cx.listener(|view, _: &CopyNumberedTracks, _, cx| view.copy_tracks(true, cx)))
             .on_action(cx.listener(|view, _: &ToggleEmptyColumns, window, cx| view.toggle_empty_columns(window, cx)))
@@ -190,28 +181,10 @@ impl AppView {
             .bg(theme.popover)
             .border_b_1()
             .border_color(theme.border)
-            .child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .gap_1()
-                    .child(
-                        div()
-                            .truncate()
-                            .text_lg()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(theme.accent_foreground)
-                            .child(playlist.name.clone()),
-                    )
-                    .child(
-                        div()
-                            .id("details")
-                            .truncate()
-                            .text_sm()
-                            .text_color(theme.muted_foreground)
-                            .child(details(playlist)),
-                    ),
-            )
+            .child(self.details_form.as_ref().map_or_else(
+                || Self::render_details(playlist, cx).into_any_element(),
+                |form| Self::render_details_form(form, cx).into_any_element(),
+            ))
             .child(
                 h_flex()
                     .flex_none()
@@ -227,6 +200,38 @@ impl AppView {
                     )),
             )
     }
+
+    /// Draw the playlist name and its details. A click on them edits the name and date.
+    fn render_details(playlist: &Playlist, cx: &Context<Self>) -> impl IntoElement {
+        let theme = cx.theme();
+        v_flex()
+            .id("edit-details")
+            .test_support()
+            .role(Role::Button)
+            .aria_label("Edit the name and date")
+            .flex_1()
+            .min_w_0()
+            .gap_1()
+            .cursor_text()
+            .tooltip(|window, cx| Tooltip::new("Edit the name and date").build(window, cx))
+            .on_click(cx.listener(|view, _, window, cx| view.edit_details(window, cx)))
+            .child(
+                div()
+                    .truncate()
+                    .text_lg()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(theme.accent_foreground)
+                    .child(playlist.name.clone()),
+            )
+            .child(
+                div()
+                    .id("details")
+                    .truncate()
+                    .text_sm()
+                    .text_color(theme.muted_foreground)
+                    .child(details(playlist)),
+            )
+    }
 }
 
 /// Make a toolbar button that shows an icon and runs an action.
@@ -240,12 +245,17 @@ fn command_button(id: &'static str, icon: IconName, tooltip: &'static str, actio
 }
 
 /// Make the handler of an action that runs a command of the track table.
+///
+/// It first saves what is being edited, and does nothing when that is not valid.
 fn table_command<A: Action>(
-    table: &Entity<TableState<TrackTable>>,
+    cx: &Context<AppView>,
     command: fn(&mut TableState<TrackTable>, &mut Window, &mut Context<TableState<TrackTable>>),
 ) -> impl Fn(&A, &mut Window, &mut App) + 'static {
-    let table = table.clone();
-    move |_, window, cx| table.update(cx, |table, cx| command(table, window, cx))
+    cx.listener(move |view: &mut AppView, _: &A, window, cx| {
+        if view.finish_editing(window, cx) {
+            view.table.update(cx, |table, cx| command(table, window, cx));
+        }
+    })
 }
 
 /// Describe a playlist on one line with its date, source, number of tracks, and durations.

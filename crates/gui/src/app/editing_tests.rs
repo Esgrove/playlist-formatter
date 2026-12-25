@@ -4,7 +4,7 @@ use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{ElementId, Modifiers, TestAppContext};
 
 use crate::menus::{
-    AddTrack, DuplicateTracks, MergeWithPrevious, RecalculatePlayTimes, Redo, SwapArtistAndTitle, Undo,
+    AddTrack, DuplicateTracks, EditDetails, MergeWithPrevious, RecalculatePlayTimes, Redo, SwapArtistAndTitle, Undo,
 };
 use crate::test_helpers::TestApp;
 
@@ -304,6 +304,65 @@ fn invalid_cell_text_stops_the_other_commands(cx: &mut TestAppContext) {
     assert_eq!(app.playlist(cx).tracks.len(), 3);
 }
 
+#[gpui_kit::test]
+fn name_and_date_are_edited_in_the_header(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    let before = app.playlist(cx);
+    app.update(cx, |window, cx| window.click("edit-details", cx));
+    type_text(&app, "New Year", cx);
+    press(&app, "tab", cx);
+    type_text(&app, "31.12.2024", cx);
+    press(&app, "enter", cx);
+    let playlist = app.playlist(cx);
+    assert_eq!(playlist.name, "New Year");
+    assert_eq!(playlist.date.unwrap().date().to_string(), "2024-12-31");
+    assert!(!has_element(&app, "details-form", cx));
+
+    app.dispatch(Undo, cx);
+    assert_eq!(app.playlist(cx), before);
+}
+
+#[gpui_kit::test]
+fn escape_closes_the_name_and_date_fields(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    let before = app.playlist(cx);
+    app.dispatch(EditDetails, cx);
+    type_text(&app, "Other", cx);
+    press(&app, "escape", cx);
+    assert!(!has_element(&app, "details-form", cx));
+    assert_eq!(app.playlist(cx), before);
+}
+
+#[gpui_kit::test]
+fn invalid_date_keeps_the_fields_open(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    let before = app.playlist(cx);
+    app.dispatch(EditDetails, cx);
+    press(&app, "shift-tab", cx);
+    type_text(&app, "32.12.2024", cx);
+    press(&app, "enter", cx);
+    assert!(has_element(&app, "details-error", cx));
+    app.dispatch(AddTrack, cx);
+    assert!(has_element(&app, "details-form", cx));
+    assert_eq!(app.playlist(cx), before);
+
+    type_text(&app, "", cx);
+    press(&app, "backspace", cx);
+    press(&app, "enter", cx);
+    assert_eq!(app.playlist(cx).date, None);
+}
+
+#[gpui_kit::test]
+fn other_commands_save_the_name_and_date_first(cx: &mut TestAppContext) {
+    let app = TestApp::open_playlist(cx);
+    app.dispatch(EditDetails, cx);
+    type_text(&app, "New name", cx);
+    app.dispatch(AddTrack, cx);
+    assert_eq!(app.playlist(cx).name, "New name");
+    assert_eq!(app.playlist(cx).tracks.len(), 4);
+    assert!(is_editing(&app, cx));
+}
+
 /// Get the element id of a table cell, which the table component makes from the row and the column.
 fn cell(row: usize, column: usize) -> ElementId {
     ("table-cell", (row as u64) << 32 | column as u64).into()
@@ -331,7 +390,11 @@ fn type_text(app: &TestApp, text: &str, cx: &mut TestAppContext) {
 }
 
 fn is_editing(app: &TestApp, cx: &mut TestAppContext) -> bool {
-    app.update(cx, |window, _| window.try_find("cell-editor").is_some())
+    has_element(app, "cell-editor", cx)
+}
+
+fn has_element(app: &TestApp, id: &'static str, cx: &mut TestAppContext) -> bool {
+    app.update(cx, |window, _| window.try_find(id).is_some())
 }
 
 fn selected(app: &TestApp, cx: &TestAppContext) -> Vec<usize> {
