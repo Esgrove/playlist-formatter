@@ -1,7 +1,7 @@
 ---
 name: all-checks
 description: Run the complete applicable playlist-formatter verification suite, fix issues, and report remaining coverage gaps.
-argument-hint: "[all|rust] [check-only] [coverage] [additional instructions]"
+argument-hint: "[all|<crate>] [check-only] [coverage] [additional instructions]"
 ---
 
 # Run all checks
@@ -22,8 +22,7 @@ State the selected scope, opt-in tiers, and mode before starting.
 Accept these scope selectors, case-insensitively:
 
 - `all`, or no scope: the whole repository.
-- `rust`: the maintained `playfmt` CLI and library in `src/`, the integration tests and fixtures in `tests/`,
-  `Cargo.toml`, `Cargo.lock`, and the shell scripts.
+- A crate directory name under `crates/`, such as `core` or `cli`: that crate with its tests.
 
 Read root `AGENTS.md`, `README.md`, `test.sh`, `fuzz.sh`, `xtask.toml`, `common.sh`, `.github/workflows/rust.yml`,
 and the pre-commit configuration before running commands.
@@ -64,16 +63,17 @@ Run from the repository root, scoped to the selected area:
 ## Rust CLI
 
 1. `cargo fmt --check`.
-2. `cargo clippy --all-targets --locked -- -Dwarnings`.
-   When fixing, run `cargo clippy --fix --allow-dirty --all-targets` first.
-3. `cargo build --locked`.
-4. `cargo nextest run --locked --no-fail-fast`, then `cargo test --locked --doc`, since nextest skips doc tests.
-   Without cargo-nextest, run `cargo test --locked --no-fail-fast`.
-   This includes the integration, CLI, and property tests in `tests/`.
+2. `cargo clippy --workspace --all-targets --locked -- -Dwarnings`.
+   When fixing, run `cargo clippy --fix --allow-dirty --workspace --all-targets` first.
+3. `cargo build --locked --workspace`.
+4. `cargo nextest run --locked --workspace --no-fail-fast`,
+   then `cargo test --locked --workspace --doc`, since nextest skips doc tests.
+   Without cargo-nextest, run `cargo test --locked --workspace --no-fail-fast`.
+   This includes the integration, CLI, and property tests of every crate.
 5. `./fuzz.sh --fuzz-time 30`, which fuzzes each target in `fuzz/` and skips with a notice
    without nightly or cargo-fuzz.
    Report a skip as blocked.
-6. With `coverage`, `cargo llvm-cov nextest --locked --html`.
+6. With `coverage`, `cargo llvm-cov nextest --locked --workspace --html`.
    Report the total line coverage and the path of the report, `target/llvm-cov/html/index.html`.
 
 `./test.sh` runs steps 1, 2, 4, and 5 through the xtask `test` group when `xtask` is installed.

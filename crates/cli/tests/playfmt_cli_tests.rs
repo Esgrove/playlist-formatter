@@ -10,9 +10,9 @@ use std::sync::LazyLock;
 
 use tempfile::TempDir;
 
-/// Path to the `tests/files` directory.
+/// Path to the playlist fixtures in the tests of the core crate.
 static TEST_FILES_DIR: LazyLock<PathBuf> =
-    LazyLock::new(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("files"));
+    LazyLock::new(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../core/tests/files"));
 
 /// Track lines of the `serato.csv` fixture in the basic format.
 const SERATO_CSV_TRACKS: [&str; 4] = [

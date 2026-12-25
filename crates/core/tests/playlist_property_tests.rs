@@ -25,7 +25,7 @@ fn serato_txt_line(values: &[String]) -> String {
     let mut line = String::new();
     for (index, value) in values.iter().enumerate() {
         match SERATO_TXT_COLUMN_WIDTHS.get(index) {
-            Some(width) => write!(line, "{value:<width$}").unwrap(),
+            Some(width) => write!(line, "{value:<width$}").expect("write to a string"),
             None => line.push_str(value),
         }
     }

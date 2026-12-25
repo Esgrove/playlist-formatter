@@ -110,14 +110,14 @@ run_with_cargo() {
         fi
     done
     if [ "$LINT" = true ]; then
-        run_command cargo clippy --locked --all-targets -- -Dwarnings
+        run_command cargo clippy --locked --workspace --all-targets -- -Dwarnings
     fi
     if [ -n "$(command -v cargo-nextest)" ]; then
-        run_command cargo nextest run --locked
-        run_command cargo test --locked --doc
+        run_command cargo nextest run --locked --workspace
+        run_command cargo test --locked --workspace --doc
     else
         print_yellow "cargo-nextest not found, running the tests with cargo test"
-        run_command cargo test --locked
+        run_command cargo test --locked --workspace
     fi
     if [ "$FUZZ" = true ]; then
         run_command bash fuzz.sh
@@ -129,7 +129,7 @@ run_coverage() {
     if [ -n "$(command -v xtask)" ]; then
         run_command xtask coverage
     else
-        run_command cargo llvm-cov nextest --locked --html
+        run_command cargo llvm-cov nextest --locked --workspace --html
     fi
     print_green "Coverage report: $REPO_ROOT/target/llvm-cov/html/index.html"
 }

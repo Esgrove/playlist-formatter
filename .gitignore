@@ -99,4 +99,4 @@ fabric.properties
 /*.exe
 /*.csv
 
-!tests/files/
+!crates/core/tests/files/

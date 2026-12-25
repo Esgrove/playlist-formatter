@@ -16,7 +16,7 @@ members = ["."]
 [dependencies]
 encoding_rs_io = "0.1.8"
 libfuzzer-sys = "0.4.13"
-playlist_formatter = { path = ".." }
+playlist-formatter = { path = "../crates/core" }
 
 [[bin]]
 name = "parse_txt"

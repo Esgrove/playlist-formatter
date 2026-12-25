@@ -1,0 +1,27 @@
+[package]
+name = "playfmt"
+description = "DJ playlist formatting utility"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+categories = ["command-line-utilities"]
+keywords = ["dj", "playlist", "serato", "rekordbox"]
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+clap_complete.workspace = true
+dunce.workspace = true
+env_logger.workspace = true
+log.workspace = true
+playlist-formatter.workspace = true
+strum_macros.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

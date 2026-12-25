@@ -15,7 +15,7 @@ A named dependency with a version such as `1.2.0` or `v1.2.0` selects that relea
 A named dependency without a version selects its latest release.
 `check-only` reports the available updates, the breaking changes, and the code they touch, without editing anything.
 
-- Rust: `[dependencies]` in `Cargo.toml` and `Cargo.lock`. `strum` and `strum_macros` move together.
+- Rust: `[workspace.dependencies]` in the root `Cargo.toml` and `Cargo.lock`. `strum` and `strum_macros` move together.
 - Pre-commit hooks: the `rev` pins in `.pre-commit-config.yaml`.
 
 ## Find the releases
@@ -45,7 +45,7 @@ list every dependency that changed version, and flag any major bump for review.
 ## Adapt the code
 
 1. Build everything the update touches
-   (`cargo build --locked --all-targets`).
+   (`cargo build --locked --workspace --all-targets`).
    Fix each compile error at its cause, following the migration advice in the release notes.
 2. Search the code for every API that the notes list as changed, removed, or renamed,
    because not every break is a compile error.

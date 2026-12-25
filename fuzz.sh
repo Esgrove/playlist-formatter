@@ -15,7 +15,7 @@ FUZZ_REQUIRED=${FUZZ_REQUIRED:-false}
 
 USAGE="Usage: $0 [OPTIONS]
 
-Fuzz each cargo-fuzz target in fuzz/ for a fixed time, seeding the parsers with the playlist fixtures in tests/files.
+Fuzz each cargo-fuzz target in fuzz/ for a fixed time, seeding the parsers with the playlist fixtures in crates/core/tests/files.
 Needs the nightly toolchain and cargo-fuzz, and skips fuzzing with a notice when either is missing.
 The FUZZ_SECONDS and FUZZ_REQUIRED environment variables set the defaults of --fuzz-time and --require.
 
@@ -69,7 +69,7 @@ seed_corpus() {
     local corpus="$1"
     local extension="$2"
     local fixture
-    for fixture in "$REPO_ROOT"/tests/files/*."$extension"; do
+    for fixture in "$REPO_ROOT"/crates/core/tests/files/*."$extension"; do
         cp "$fixture" "$corpus/seed-$(basename "$fixture" | tr ' ' '_')"
     done
 }

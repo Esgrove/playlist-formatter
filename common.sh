@@ -61,18 +61,13 @@ print_usage_and_exit() {
     exit "${2:-1}"
 }
 
-# Get the Rust executable name from Cargo.toml
-get_rust_executable_name() {
-    local executable
-    executable=$(awk -F'=' '/\[\[bin\]\]/,/name/ {if($1 ~ /name/) print $2}' Cargo.toml | tr -d ' "')
-    # If no name under [[bin]], get the package name
-    if [ -z "$executable" ]; then
-        executable=$(awk -F'=' '/\[package\]/,/name/ {if($1 ~ /name/) print $2}' Cargo.toml | tr -d ' "')
-    fi
+# Get the file name of the CLI executable on this platform
+get_cli_executable_name() {
     if [ "$BASH_PLATFORM" = windows ]; then
-        executable="${executable}.exe"
+        echo "playfmt.exe"
+    else
+        echo "playfmt"
     fi
-    echo "$executable"
 }
 
 # if DRYRUN or DRY_RUN has been set, only print commands instead of running them

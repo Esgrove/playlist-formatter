@@ -83,7 +83,7 @@ parse_args "$@"
 
 cd "$REPO_ROOT"
 
-BINARY=$(get_rust_executable_name)
+BINARY=$(get_cli_executable_name)
 BINARY="${BINARY%.exe}"
 if [ -z "$(command -v "$BINARY")" ]; then
     print_error_and_exit "$BINARY not found in path. Run install.sh first."

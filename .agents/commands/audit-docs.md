@@ -1,7 +1,7 @@
 ---
 name: audit-docs
 description: Audit the agent instructions and READMEs for drift from the scripts, workflows, and manifests they describe, without editing.
-argument-hint: "[all|rust] [focus]"
+argument-hint: "[all|<crate>] [focus]"
 ---
 
 # Audit the documentation for drift

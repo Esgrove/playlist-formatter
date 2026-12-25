@@ -3,20 +3,22 @@
 ## Project Overview
 
 playlist-formatter formats DJ playlists exported from Serato DJ Pro (CSV and TXT) and Rekordbox (TXT).
-It is a Rust library with the `playfmt` CLI.
+It is a Rust workspace with a core library and the `playfmt` CLI.
 It prints the formatted playlist and can write it as TXT, CSV, or XLSX.
 It expects Finnish date and time formatting in the exported timestamps.
 
 ## Layout
 
-- `src/lib.rs`: the library, with the playlist model in `playlist.rs`,
+- `Cargo.toml`: a virtual workspace with the shared package metadata, dependency versions, lints, and profiles.
+- `crates/core/`: the `playlist-formatter` package with the `playlist_formatter` library.
+  It has the playlist model in `playlist.rs`,
   the input formats in `serato.rs`, `rekordbox.rs`, and `formatted.rs`,
   the track model in `track.rs`, the format enums in `types.rs`, helpers in `utils.rs`,
   the user config file in `config.rs`, and shell completion generation in `completion.rs`.
-- `src/main.rs` and `src/cli.rs`: the `playfmt` binary and its clap arguments.
-- `tests/playlist_tests.rs`: integration tests parsing playlist content and the fixtures in `tests/files/`.
-- `tests/playfmt_cli_tests.rs`: tests that run the `playfmt` binary with a temporary home directory and config file.
-- `tests/playlist_property_tests.rs`: proptest properties for the parsers and duration helpers.
+    - `tests/playlist_tests.rs`: integration tests parsing playlist content and the fixtures in `tests/files/`.
+    - `tests/playlist_property_tests.rs`: proptest properties for the parsers and duration helpers.
+- `crates/cli/`: the `playfmt` binary, with its clap arguments in `cli.rs`.
+    - `tests/playfmt_cli_tests.rs`: tests that run the binary with a temporary home directory and config file.
 - `fuzz/`: cargo-fuzz targets for the TXT and CSV parsers, in a separate workspace that needs the nightly toolchain.
 - `playfmt.toml`: an example user config file.
 - `xtask.toml`: the test, coverage, install, and bump task groups for the cli-tools `xtask` runner.
@@ -36,11 +38,11 @@ read and follow `.agents/skills/plan-workflow/SKILL.md`.
 After making Rust changes, always run:
 
 ```shell
-cargo clippy --fix --allow-dirty --all-targets
+cargo clippy --fix --allow-dirty --workspace --all-targets
 cargo fmt
-cargo clippy --all-targets -- -Dwarnings
-cargo nextest run
-cargo test --doc
+cargo clippy --workspace --all-targets -- -Dwarnings
+cargo nextest run --workspace
+cargo test --workspace --doc
 ```
 
 `cargo test` also runs every test when cargo-nextest is not installed.
@@ -80,7 +82,7 @@ prek run --files <paths>
   `clippy.toml` allows `unwrap`, indexing, and panics in tests.
 - Use `anyhow` for errors, `clap` derive macros for arguments,
   `log` with `env_logger` for logging, and `colored` for terminal output.
-- Keep playlist logic in the library and the binary focused on arguments and output.
+- Keep the playlist logic in the core library, and the binary focused on arguments and output.
 - Update `README.md` when CLI options or supported formats change.
 - Use semantic line breaks in Markdown, comments, and doc comments.
 
@@ -119,4 +121,4 @@ Edit only the canonical files in `.agents/` and `AGENTS.md`.
 - `/commit` splits completed work into logical commits using
   [`.agents/rules/commit-messages.md`](.agents/rules/commit-messages.md).
 
-Scopes default to `all` and accept `rust`.
+Scopes default to `all` and accept a crate directory name under `crates/`, such as `core`.

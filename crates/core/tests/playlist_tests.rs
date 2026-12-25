@@ -172,7 +172,7 @@ fn serato_csv_row_with_missing_fields_is_kept() -> anyhow::Result<()> {
 fn serato_txt_line(values: [&str; 7]) -> String {
     let mut line = String::new();
     for (value, width) in values.iter().zip(SERATO_TXT_COLUMN_WIDTHS) {
-        write!(line, "{value:<width$}").unwrap();
+        write!(line, "{value:<width$}").expect("write to a string");
     }
     line.push_str(values[6]);
     line.trim_end().to_string()
@@ -415,7 +415,7 @@ fn serato_csv_empty_playtime_uses_the_track_times() -> anyhow::Result<()> {
 
 /// Read the Serato CSV fixture.
 fn serato_csv_playlist() -> Playlist {
-    Playlist::new(&TEST_FILES_DIR.join("serato.csv")).unwrap()
+    Playlist::new(&TEST_FILES_DIR.join("serato.csv")).expect("valid Serato CSV fixture")
 }
 
 #[test]
@@ -479,7 +479,7 @@ fn pretty_playlist_without_playtimes_has_no_trailing_whitespace() -> anyhow::Res
 /// Parse a play time such as "0:07:06" from the legacy formatted CSV.
 fn parse_legacy_playtime(value: &str) -> SignedDuration {
     Time::strptime("%H:%M:%S", value)
-        .unwrap()
+        .expect("valid play time")
         .duration_since(Time::midnight())
 }
 

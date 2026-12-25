@@ -48,9 +48,9 @@ fi
 
 cd "$REPO_ROOT"
 
-cargo install --locked --path "$REPO_ROOT"
+cargo install --locked --path "$REPO_ROOT/crates/cli"
 
-executable=$(get_rust_executable_name)
+executable=$(get_cli_executable_name)
 if [ -z "$(command -v "$executable")" ]; then
     print_error_and_exit "Binary $executable not found. Is the Cargo install directory in path?"
 fi

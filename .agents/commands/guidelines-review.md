@@ -1,7 +1,7 @@
 ---
 name: guidelines-review
 description: Apply a lightweight, behavior-preserving cleanup against the project's existing organization and style rules.
-argument-hint: "[all|rust] [changes|path] [check-only]"
+argument-hint: "[all|<crate>] [changes|path] [check-only]"
 ---
 
 # Review and apply project guidelines
@@ -19,8 +19,7 @@ Default to the whole repository, applying safe fixes.
 Accept these scope selectors, case-insensitively:
 
 - `all`, or no scope: all first-party code and configuration in the repository.
-- `rust`: the maintained `playfmt` CLI and library in `src/`, the integration tests and fixtures in `tests/`,
-  `Cargo.toml`, `Cargo.lock`, and the shell scripts.
+- A crate directory name under `crates/`, such as `core` or `cli`: that crate with its tests.
 
 An explicit file or directory narrows that scope.
 `changes` limits cleanup to staged, unstaged, and non-ignored untracked changes relative to `HEAD`,
@@ -46,9 +45,10 @@ Do not stage, commit, clean build directories, or run destructive Git commands.
 
 ### Organization and boundaries
 
-- Keep parsing, formatting, and output in the library modules under `src/`,
-  and keep `src/main.rs` and `src/cli.rs` focused on arguments, logging, and calling the library.
-- Keep integration tests in `tests/` with their playlist fixtures in `tests/files/`.
+- Keep parsing, formatting, and output in the library in `crates/core`,
+  and keep the `playfmt` binary in `crates/cli` focused on arguments, logging, and calling the library.
+- Keep integration tests in the `tests/` directory of their crate,
+  with the playlist fixtures in `crates/core/tests/files/`.
 - Keep substantial reusable types in cohesive files without mechanically demanding one type per file.
   Around 1000 lines of non-test code is a signal to inspect concerns,
   not permission for arbitrary splits or tiny new files.
@@ -102,7 +102,7 @@ report it separately instead of silently expanding the task.
 After edits, required project validation still applies.
 A lightweight review is not an exemption from it.
 
-- **Rust edits**: `cargo fmt` (or `cargo fmt --check`), `cargo clippy --all-targets -- -Dwarnings`,
+- **Rust edits**: `cargo fmt` (or `cargo fmt --check`), `cargo clippy --workspace --all-targets -- -Dwarnings`,
   and `cargo test`.
 - **Shell edits**: `prek run --files <paths>`, which runs shfmt and `shellcheck -x`.
 - Escalate to the deeper checks in `.agents/commands/all-checks.md` if a change affects public APIs,

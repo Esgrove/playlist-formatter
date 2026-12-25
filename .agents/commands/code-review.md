@@ -1,7 +1,7 @@
 ---
 name: code-review
 description: Review playlist-formatter correctness, safety, architecture, and tests, optionally limited to a subproject.
-argument-hint: "[all|rust] [changes|base=<ref>] [focus]"
+argument-hint: "[all|<crate>] [changes|base=<ref>] [focus]"
 ---
 
 # Review the project
@@ -19,8 +19,7 @@ Do not infer a narrower scope from an open file, current directory, or recent co
 Accept these scope selectors, case-insensitively:
 
 - `all`, or no selector: the entire repository.
-- `rust`: the maintained `playfmt` CLI and library in `src/`, the integration tests and fixtures in `tests/`,
-  `Cargo.toml`, `Cargo.lock`, and the shell scripts.
+- A crate directory name under `crates/`, such as `core` or `cli`: that crate with its tests.
 
 Shared support is in scope only where it affects the selected area.
 Read callers, consumers, and counterpart implementations as needed to establish behavior,

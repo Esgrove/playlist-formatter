@@ -123,13 +123,13 @@ Write an HTML coverage report to `target/llvm-cov/html/index.html` with
 ```shell
 ./test.sh --coverage
 # Or directly
-cargo llvm-cov nextest --html --open
+cargo llvm-cov nextest --workspace --html --open
 ```
 
 ### Fuzzing
 
 The [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) targets in `fuzz/` parse arbitrary TXT and CSV content,
-starting from the playlist fixtures in `tests/files/`.
+starting from the playlist fixtures in `crates/core/tests/files/`.
 Fuzzing needs the nightly toolchain.
 
 ```shell
@@ -142,7 +142,7 @@ Using [rustfmt](https://github.com/rust-lang/rustfmt) and [Clippy](https://githu
 
 ```shell
 cargo fmt
-cargo clippy --all-targets -- -Dwarnings
+cargo clippy --workspace --all-targets -- -Dwarnings
 ```
 
 `rsorder` keeps the items of the Rust files in the documented order,

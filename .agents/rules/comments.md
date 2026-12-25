@@ -1,10 +1,10 @@
 ---
 description: Commenting and documentation conventions for playlist-formatter sources, scripts, and docs
 trigger: glob
-globs: src/**, tests/**, *.sh, *.md
+globs: crates/**, fuzz/**, *.sh, *.md
 paths:
-  - "src/**"
-  - "tests/**"
+  - "crates/**"
+  - "fuzz/**"
   - "*.sh"
   - "*.md"
 alwaysApply: false
@@ -57,7 +57,8 @@ its comments describe what the migration does and why each step exists, not the 
   Give functions a docstring unless the name and signature say everything.
 - Add an `# Errors` section to every fallible public Rust function, and `# Panics` where a public function can panic.
 - Put documentation on the definition, not on a re-export or forward declaration.
-- Keep `README.md` current for the supported formats and build commands.
+- Give each crate a short `README.md`,
+  and keep the root `README.md` current for the supported formats and build commands.
 
 ## Struct field and enum variant docstrings
 

@@ -547,7 +547,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
-name = "playlist_formatter"
+name = "playfmt"
+version = "3.0.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "clap_complete",
+ "dunce",
+ "env_logger",
+ "log",
+ "playlist-formatter",
+ "strum_macros",
+ "tempfile",
+]
+
+[[package]]
+name = "playlist-formatter"
 version = "3.0.0"
 dependencies = [
  "anyhow",
@@ -557,7 +572,6 @@ dependencies = [
  "csv",
  "dunce",
  "encoding_rs_io",
- "env_logger",
  "home",
  "jiff",
  "log",

@@ -1,10 +1,10 @@
 ---
 description: Code organization, module boundaries, and file structure for playlist-formatter
 trigger: glob
-globs: src/**, tests/**, *.sh
+globs: crates/**, fuzz/**, *.sh
 paths:
-  - "src/**"
-  - "tests/**"
+  - "crates/**"
+  - "fuzz/**"
   - "*.sh"
 alwaysApply: false
 ---
@@ -13,15 +13,19 @@ alwaysApply: false
 
 These rules apply to first-party Rust sources and shell scripts in playlist-formatter.
 
-## Project and module boundaries
+## Workspace and crate boundaries
 
-- The library (`src/lib.rs`) holds the playlist model and logic:
+- `crates/core`, the `playlist-formatter` package with the `playlist_formatter` library,
+  holds the playlist model and logic:
   `playlist.rs` reading, formatting, and writing playlists,
   `serato.rs`, `rekordbox.rs`, and `formatted.rs` the input formats,
   `track.rs` the track model, `types.rs` the format enums, and `utils.rs` shared helpers.
-- The `playfmt` binary is `src/main.rs` with its arguments in `src/cli.rs`.
+- `crates/cli` holds the `playfmt` binary, with its arguments in `cli.rs`.
   Keep it focused on arguments, logging, and calling the library.
-  Reusable helpers belong in the library, never inside the binary.
+  Reusable helpers belong in the library, never inside a binary.
+- The root `Cargo.toml` is a virtual workspace that holds the shared package metadata, dependency versions,
+  lints, and profiles. Every crate uses `workspace = true` for these.
+- The `fuzz/` crate is a separate nightly workspace with its own `Cargo.lock`.
 
 ## Rust declaration order and modules
 
@@ -87,7 +91,8 @@ Declaration sorting is subordinate to correctness and lifetime or initialization
 ## Tests
 
 - Keep unit tests next to the code they exercise,
-  and integration tests in `tests/` with playlist fixtures in `tests/files/`.
+  and integration tests in the `tests/` directory of the crate they test.
+  The playlist fixtures are in `crates/core/tests/files/`.
 - Name the property test files `tests/<topic>_property_tests.rs` and the CLI test files `tests/<binary>_cli_tests.rs`.
   When a property test finds a failure, add the shrunk input as a regular test with the fix.
 - Run the binary in CLI tests with a temporary `HOME` and `USERPROFILE`,

@@ -5,7 +5,7 @@ set -eo pipefail
 
 USAGE="Usage: $0 [OPTIONS]
 
-Build the Rust playlist tool.
+Build the playfmt release binary and move it to the repository root.
 
 OPTIONS: All options are optional
     -h | --help       Display these instructions.
@@ -44,9 +44,9 @@ fi
 
 cd "$REPO_ROOT"
 
-cargo build --release
+cargo build --locked --release --package playfmt
 
-executable=$(get_rust_executable_name)
+executable=$(get_cli_executable_name)
 echo "executable: $executable"
 rm -f "$executable"
 mv ./target/release/"$executable" "$executable"

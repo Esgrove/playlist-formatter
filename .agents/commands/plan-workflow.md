@@ -42,7 +42,7 @@ If the arguments line still shows a literal `$ARGUMENTS` placeholder, use the te
 - Confirm those tests fail against the existing behavior,
   then verify they pass after the fix to demonstrate the resolution and prevent future regressions.
 - Follow the testing conventions in `AGENTS.md` and `.agents/rules/code-organization.md`,
-  with Rust unit tests next to the code and integration tests with fixtures in `tests/`.
+  with Rust unit tests next to the code and integration tests in the `tests/` directory of the crate.
 - Do not plan implementation-specific expected values or widened tolerances to make divergent results pass.
   When a fix changes fixtures or expected output, regenerate only the affected entries.
 
@@ -51,7 +51,7 @@ If the arguments line still shows a literal `$ARGUMENTS` placeholder, use the te
 - Require lightweight, targeted checks and tests for each task and commit
   rather than deferring all validation to the end.
 - Prefer fast scoped checks for the affected area,
-  such as `cargo clippy --all-targets -- -Dwarnings`, `cargo test <filter>`, or `prek run --files <paths>`.
+  such as `cargo clippy --workspace --all-targets -- -Dwarnings`, `cargo test <filter>`, or `prek run --files <paths>`.
 - Require running the repository pre-commit hooks (`prek`, configured in `.pre-commit-config.yaml`) for each commit.
 
 ## Coding guidelines

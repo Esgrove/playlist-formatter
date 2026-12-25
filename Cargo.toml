@@ -1,17 +1,20 @@
-[package]
-name = "playlist_formatter"
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+# The fuzz targets need the nightly toolchain and sanitizer flags, so they are their own workspace.
+exclude = ["fuzz"]
+
+[workspace.package]
 version = "3.0.0"
-authors = ["Akseli Lukkarila <esgrove@outlook.com>"]
-description = "DJ playlist formatting utility"
 edition = "2024"
+authors = ["Akseli Lukkarila <esgrove@outlook.com>"]
 license = "MIT"
-readme = "README.md"
-repository = "https://github.com/Esgrove/playlist_tool"
-categories = ["command-line-utilities"]
-keywords = ["dj", "playlist", "serato", "rekordbox"]
+repository = "https://github.com/Esgrove/playlist-formatter"
 rust-version = "1.100"
 
-[dependencies]
+[workspace.dependencies]
+playlist-formatter = { path = "crates/core" }
+
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }
 clap_complete = "4.6.12"
@@ -23,20 +26,14 @@ env_logger = "0.11.12"
 home = "0.5.12"
 jiff = "1.0.3"
 log = "0.4.35"
+proptest = "1.12.0"
 regex = "1.13.2"
 rust_xlsxwriter = { version = "0.106.0", features = ["jiff"] }
 serde = { version = "1.0.229", features = ["derive"] }
 strum = { version = "0.28.0", features = ["derive"] }
 strum_macros = "0.28.0"
-toml = "1.2.3"
-
-[dev-dependencies]
-proptest = "1.12.0"
 tempfile = "3.27.0"
-
-[[bin]]
-name = "playfmt"
-path = "src/main.rs"
+toml = "1.2.3"
 
 [profile.dev]
 incremental = true
@@ -46,11 +43,11 @@ lto = true
 # https://doc.rust-lang.org/rustc/codegen-options/index.html#codegen-units
 codegen-units = 1
 
-[lints.rust]
+[workspace.lints.rust]
 missing_docs = "warn"
 unsafe_code = "forbid"
 
-[lints.clippy]
+[workspace.lints.clippy]
 # https://rust-lang.github.io/rust-clippy/master/index.html
 fn_params_excessive_bools = "allow"
 struct_excessive_bools = "allow"

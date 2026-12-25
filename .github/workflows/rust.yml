@@ -10,9 +10,9 @@ on:
       - ".rustfmt.toml"
       - "**.rs"
       - "Cargo.lock"
-      - "Cargo.toml"
+      - "**/Cargo.toml"
       - "clippy.toml"
-      - "tests/files/**"
+      - "crates/core/tests/files/**"
   pull_request:
     paths:
       - ".github/workflows/rust.yml"
@@ -20,9 +20,9 @@ on:
       - ".rustfmt.toml"
       - "**.rs"
       - "Cargo.lock"
-      - "Cargo.toml"
+      - "**/Cargo.toml"
       - "clippy.toml"
-      - "tests/files/**"
+      - "crates/core/tests/files/**"
 
 # Cancel previous runs for PRs but not pushes to main
 concurrency:
@@ -56,10 +56,10 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Build
-        run: cargo build --locked
+        run: cargo build --locked --workspace
 
       - name: Run tests
-        run: cargo test --locked --no-fail-fast
+        run: cargo test --locked --workspace --no-fail-fast
 
   lint:
     strategy:
@@ -89,4 +89,4 @@ jobs:
       - name: Lint
         # Exit non-zero if there are any warnings
         # https://doc.rust-lang.org/stable/clippy/usage.html
-        run: cargo clippy --locked --all-targets -- -Dwarnings
+        run: cargo clippy --locked --workspace --all-targets -- -Dwarnings

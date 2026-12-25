@@ -29,15 +29,15 @@ repos:
         priority: 1
       - id: end-of-file-fixer
         # Keep the playlist fixtures byte-for-byte as the DJ software exports them.
-        exclude: ^tests/files/
+        exclude: ^crates/core/tests/files/
         priority: 1
       - id: mixed-line-ending
         # Keep the playlist fixtures byte-for-byte as the DJ software exports them.
-        exclude: ^tests/files/
+        exclude: ^crates/core/tests/files/
         priority: 1
       - id: trailing-whitespace
         # Keep the playlist fixtures byte-for-byte as the DJ software exports them.
-        exclude: ^tests/files/
+        exclude: ^crates/core/tests/files/
         priority: 1
 
   - repo: local
@@ -61,7 +61,7 @@ repos:
 
       - id: rust-fmt
         name: cargo fmt
-        description: Run cargo fmt on the crate.
+        description: Run cargo fmt on the workspace.
         entry: cargo fmt --all
         pass_filenames: false
         files: '\.rs$|(^|/)Cargo\.toml$|^\.?rustfmt\.toml$'
@@ -90,7 +90,7 @@ repos:
       - id: rust-clippy
         name: cargo clippy
         description: Run cargo clippy on all targets and fail on warnings.
-        entry: cargo clippy --all-targets -- -Dwarnings
+        entry: cargo clippy --workspace --all-targets -- -Dwarnings
         pass_filenames: false
         files: '\.rs$|(^|/)Cargo\.(toml|lock)$|^\.cargo/config\.toml$|^\.?clippy\.toml$'
         language: system
