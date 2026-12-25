@@ -7,7 +7,7 @@ default-members = ["crates/core", "crates/cli"]
 exclude = ["fuzz"]
 
 [workspace.package]
-version = "4.0.0"
+version = "4.0.1"
 edition = "2024"
 authors = ["Akseli Lukkarila <esgrove@outlook.com>"]
 license = "MIT"
