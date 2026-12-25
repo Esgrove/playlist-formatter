@@ -8,6 +8,7 @@ use std::fmt::Write;
 use std::path::Path;
 
 use cli_tools_common::test_support::TempTree;
+use cli_tools_common::{file_name_problem, windows_file_name_problem};
 use jiff::SignedDuration;
 use jiff::civil::{DateTime, date};
 use proptest::prelude::*;
@@ -104,6 +105,13 @@ proptest! {
     #[test]
     fn extract_datetime_from_name_never_panics(name in "\\PC{0,40}|[0-9.]{0,20}") {
         let _ = utils::extract_datetime_from_name(&name);
+    }
+
+    #[test]
+    fn sanitized_file_names_work_on_every_platform(name in "\\PC{0,300}|[ .]{0,5}|(CON|nul|Com1|LPT9)[ .a]{0,3}|\\s{0,3}[a-z\\x00-\\x1f]{0,5}") {
+        let file_name = format!("{}.xlsx", utils::sanitize_file_name(&name));
+        prop_assert_eq!(windows_file_name_problem(&file_name), None);
+        prop_assert_eq!(file_name_problem(&file_name), None);
     }
 
     #[test]

@@ -6,6 +6,7 @@ use std::sync::LazyLock;
 
 use anyhow::Context;
 use anyhow::Result;
+use cli_tools_common::windows_file_name_problem;
 use jiff::SignedDuration;
 use jiff::civil::{Date, DateTime, Time};
 use regex::Regex;
@@ -27,8 +28,11 @@ const SECONDS_PER_DAY: f64 = 86_400.0;
 /// Maximum length of an Excel worksheet name in characters.
 const MAX_SHEET_NAME_LENGTH: usize = 31;
 
-/// Worksheet name to use when the playlist name has no valid characters left.
-const DEFAULT_SHEET_NAME: &str = "Playlist";
+/// Maximum length of a sanitized file name in bytes, which leaves room for the extension in the 255 byte limit.
+const MAX_FILE_NAME_BYTES: usize = 200;
+
+/// Worksheet and file name to use when the playlist name has no valid characters left.
+const DEFAULT_PLAYLIST_NAME: &str = "Playlist";
 
 /// Characters that Excel does not allow in a worksheet name.
 const INVALID_SHEET_NAME_CHARACTERS: [char; 7] = ['[', ']', ':', '*', '?', '/', '\\'];
@@ -58,17 +62,40 @@ pub fn sanitize_sheet_name(name: &str) -> String {
         .collect();
     let sheet_name = truncated.trim_end_matches(|c: char| c == '\'' || c.is_whitespace());
     if sheet_name.is_empty() {
-        DEFAULT_SHEET_NAME.to_string()
+        DEFAULT_PLAYLIST_NAME.to_string()
     } else {
         sheet_name.to_string()
     }
 }
 
-/// Make a playlist name usable as a file name by replacing path separators
-/// and the characters Windows does not allow in file names with a dash.
+/// Make a playlist name usable as a file name without its extension on every platform.
+///
+/// Replaces path separators, control characters, and the characters Windows does not allow with a dash,
+/// and removes spaces from both ends and dots from the end.
+/// Puts an underscore before a device name that Windows reserves, such as "NUL" or "COM1",
+/// shortens a name that is too long, and uses "Playlist" when nothing is left.
 #[must_use]
 pub fn sanitize_file_name(name: &str) -> String {
-    replace_characters(name, &INVALID_FILE_NAME_CHARACTERS)
+    let replaced: String = replace_characters(name, &INVALID_FILE_NAME_CHARACTERS)
+        .chars()
+        .map(|c| if c.is_control() { '-' } else { c })
+        .collect();
+    let mut file_name = String::new();
+    for character in replaced.trim_start().chars() {
+        if file_name.len() + character.len_utf8() > MAX_FILE_NAME_BYTES {
+            break;
+        }
+        file_name.push(character);
+    }
+    let file_name = file_name.trim_end_matches(|c: char| c == '.' || c.is_whitespace());
+    if file_name.is_empty() {
+        DEFAULT_PLAYLIST_NAME.to_string()
+    } else if windows_file_name_problem(file_name).is_some() {
+        // Only a reserved device name is left as a problem after the replacements above
+        format!("_{file_name}")
+    } else {
+        file_name.to_string()
+    }
 }
 
 /// Get total playtime for a list of tracks
@@ -254,6 +281,29 @@ mod tests {
         assert_eq!(sanitize_file_name("Serato 30.3.2023"), "Serato 30.3.2023");
         assert_eq!(sanitize_file_name("Part 1/2"), "Part 1-2");
         assert_eq!(sanitize_file_name(r"A\B:C*D?"), "A-B-C-D-");
+        assert_eq!(sanitize_file_name("Tab\there"), "Tab-here");
+    }
+
+    #[test]
+    fn test_sanitize_file_name_avoids_windows_device_names() {
+        assert_eq!(sanitize_file_name("NUL"), "_NUL");
+        assert_eq!(sanitize_file_name("com1"), "_com1");
+        assert_eq!(sanitize_file_name("Aux.8.3.2024"), "_Aux.8.3.2024");
+        assert_eq!(sanitize_file_name("Nuloja"), "Nuloja");
+    }
+
+    #[test]
+    fn test_sanitize_file_name_always_has_a_name() {
+        assert_eq!(sanitize_file_name(""), "Playlist");
+        assert_eq!(sanitize_file_name("  "), "Playlist");
+        assert_eq!(sanitize_file_name(" Mix. "), "Mix");
+    }
+
+    #[test]
+    fn test_sanitize_file_name_limits_the_length() {
+        let name = sanitize_file_name(&"Ääni ".repeat(100));
+        assert!(name.len() <= MAX_FILE_NAME_BYTES, "{}", name.len());
+        assert!(name.starts_with("Ääni Ääni"));
     }
 
     #[test]
