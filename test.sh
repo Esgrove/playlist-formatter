@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eo pipefail
 
-# Run every check and test: formatting, clippy, the unit, integration, CLI, property, and doc tests,
+# Run every check and test: formatting, item order, prose, clippy, the unit, integration, CLI, property, and doc tests,
 # and each cargo-fuzz target for a fixed time,
 # through the xtask test group when the cli-tools xtask runner is installed,
 # and otherwise one after another with cargo.
@@ -13,7 +13,7 @@ source "$DIR/common.sh"
 
 USAGE="Usage: $0 [OPTIONS]
 
-Run the xtask test group from xtask.toml: formatting, clippy, every test, and each cargo-fuzz target in fuzz/.
+Run the xtask test group from xtask.toml: formatting, item order, prose, clippy, every test, and each cargo-fuzz target in fuzz/.
 Without xtask in path, run the same checks one after another with cargo,
 using cargo nextest for the tests when it is installed.
 Fuzzing needs the nightly toolchain and cargo-fuzz, and is skipped with a notice when either is missing.
@@ -99,6 +99,16 @@ parse_args() {
 # Run the checks and tests with cargo directly, for when xtask is not installed.
 run_with_cargo() {
     run_command cargo fmt --all --check
+    local tool
+    for tool in rsorder slb; do
+        if [ -z "$(command -v "$tool")" ]; then
+            print_yellow "Skipping $tool: install it with ./setup-dev.sh"
+        elif [ "$tool" = rsorder ]; then
+            run_command rsorder --quiet --deny-warnings .
+        else
+            run_command slb --quiet .
+        fi
+    done
     if [ "$LINT" = true ]; then
         run_command cargo clippy --locked --all-targets -- -Dwarnings
     fi

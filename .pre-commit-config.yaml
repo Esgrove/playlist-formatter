@@ -1,44 +1,63 @@
-exclude: ^test.txt|(.idea|.vscode)/
+exclude: ^(.idea|.vscode)/
+
+# Run with prek (https://prek.j178.dev), a fast drop-in replacement for pre-commit.
+# Hooks with the same priority run concurrently, lower priority values run first.
+
 repos:
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v6.0.0
-    # https://github.com/pre-commit/pre-commit-hooks
+  - repo: builtin
+    # Fast Rust implementations of pre-commit-hooks bundled with prek
     hooks:
       - id: check-added-large-files
+        priority: 1
       - id: check-case-conflict
+        priority: 1
       - id: check-executables-have-shebangs
+        priority: 1
       - id: check-json
+        priority: 1
       - id: check-merge-conflict
+        priority: 1
       - id: check-shebang-scripts-are-executable
+        priority: 1
       - id: check-symlinks
+        priority: 1
       - id: check-toml
+        priority: 1
       - id: check-yaml
+        priority: 1
       - id: destroyed-symlinks
+        priority: 1
       - id: end-of-file-fixer
         # Keep the playlist fixtures byte-for-byte as the DJ software exports them.
         exclude: ^tests/files/
+        priority: 1
       - id: mixed-line-ending
         # Keep the playlist fixtures byte-for-byte as the DJ software exports them.
         exclude: ^tests/files/
+        priority: 1
       - id: trailing-whitespace
         # Keep the playlist fixtures byte-for-byte as the DJ software exports them.
         exclude: ^tests/files/
+        priority: 1
 
   - repo: local
     hooks:
+      # Before cargo fmt, so the two never rewrite the same file at once and fmt formats the moved items.
+      - id: rust-item-order
+        name: rsorder
+        description: Move misplaced items into the documented order in the Rust files included in the commit.
+        entry: rsorder --fix --quiet --deny-warnings
+        types: [file, rust]
+        language: system
+        priority: 0
+
       - id: shfmt
         name: shfmt
+        description: Run shfmt on the shell scripts included in the commit, with the .editorconfig settings.
         entry: shfmt -w
-        language: system
         types: [shell]
+        language: system
         priority: 1
-
-      - id: shellcheck
-        name: ShellCheck
-        entry: shellcheck -x
-        language: system
-        types: [shell]
-        priority: 2
 
       - id: rust-fmt
         name: cargo fmt
@@ -49,6 +68,25 @@ repos:
         language: system
         priority: 1
 
+      # After shfmt, so shellcheck inspects the formatted files.
+      - id: shellcheck
+        name: ShellCheck
+        entry: shellcheck -x
+        types: [shell]
+        language: system
+        priority: 2
+
+      # After the code formatters, because slb reflows the comments in the files they format.
+      # It also lists the violations it cannot fix, and fails when any remain.
+      - id: slb
+        name: slb
+        description: Reflow comments, doc comments, and Markdown with semantic line breaks.
+        entry: slb --fix
+        types_or: [markdown, rust, shell, toml, yaml]
+        language: system
+        priority: 3
+
+      # After the formatters and slb, so clippy inspects the final files.
       - id: rust-clippy
         name: cargo clippy
         description: Run cargo clippy on all targets and fail on warnings.
@@ -56,4 +94,4 @@ repos:
         pass_filenames: false
         files: '\.rs$|(^|/)Cargo\.(toml|lock)$|^\.cargo/config\.toml$|^\.?clippy\.toml$'
         language: system
-        priority: 3
+        priority: 4

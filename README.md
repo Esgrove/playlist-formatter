@@ -92,6 +92,7 @@ which needs to be added to PATH so the binaries installed through Cargo will be 
 
 Install the development tools:
 the nightly toolchain for fuzzing, cargo-nextest, cargo-llvm-cov, cargo-fuzz, cargo-edit,
+rsorder, slb, and xtask from [cli-tools](https://github.com/Esgrove/cli-tools),
 prek, shellcheck, and shfmt, and the prek git hooks:
 
 ```shell
@@ -100,7 +101,7 @@ prek, shellcheck, and shfmt, and the prek git hooks:
 
 ### Test
 
-`./test.sh` checks formatting, runs clippy,
+`./test.sh` checks the formatting, the item order, and the prose line breaks, runs clippy,
 runs the unit, integration, CLI, property, and doc tests,
 and fuzzes each parser for 30 seconds.
 It runs the `test` group of [xtask.toml](xtask.toml) when the cli-tools `xtask` runner is installed,
@@ -142,6 +143,14 @@ Using [rustfmt](https://github.com/rust-lang/rustfmt) and [Clippy](https://githu
 ```shell
 cargo fmt
 cargo clippy --all-targets -- -Dwarnings
+```
+
+`rsorder` keeps the items of the Rust files in the documented order,
+and `slb` keeps semantic line breaks in comments and Markdown:
+
+```shell
+rsorder --fix .
+slb --fix .
 ```
 
 ### Update dependencies

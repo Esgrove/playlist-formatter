@@ -2,7 +2,7 @@
 set -eo pipefail
 
 # Install the tools for developing this repository:
-# the updated Rust toolchains, the cargo subcommands the checks use,
+# the updated Rust toolchains, the cargo subcommands the checks use, rsorder and slb from cli-tools,
 # the extra command line tools from Homebrew on macOS, and the prek git hooks.
 
 # Import common functions
@@ -34,6 +34,15 @@ CARGO_PACKAGES=(
     cargo-fuzz
     cargo-llvm-cov
     cargo-nextest
+)
+
+# Packages of the cli-tools repository that check the Rust item order and the prose line breaks,
+# and the task runner for xtask.toml.
+CLI_TOOLS_REPOSITORY="https://github.com/Esgrove/cli-tools"
+CLI_TOOLS_PACKAGES=(
+    cli-tools-rsorder
+    cli-tools-slb
+    cli-tools-xtask
 )
 
 # Homebrew formulae, each providing a command of the same name.
@@ -81,6 +90,7 @@ install_cargo_packages() {
     for package in "${CARGO_PACKAGES[@]}"; do
         run_command cargo install --locked "$package"
     done
+    run_command cargo install --locked --git "$CLI_TOOLS_REPOSITORY" "${CLI_TOOLS_PACKAGES[@]}"
 }
 
 # Install the missing Homebrew packages on macOS, or list the missing tools on other platforms.

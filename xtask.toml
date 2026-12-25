@@ -20,8 +20,8 @@ short = "c"
 help = "Commit the Cargo.toml and Cargo.lock changes once every step passes"
 
 [groups.test]
-help = "Check formatting, run clippy, run every test, and fuzz every target"
-tasks = ["cargo-fmt", "cargo-clippy", "cargo-nextest", "doc-tests", "fuzz"]
+help = "Check formatting, item order, and prose, run clippy, run every test, and fuzz every target"
+tasks = ["cargo-fmt", "rsorder", "slb", "cargo-clippy", "cargo-nextest", "doc-tests", "fuzz"]
 
 [groups.coverage]
 help = "Run the tests with cargo-llvm-cov and write an HTML report to target/llvm-cov/html"
@@ -41,6 +41,18 @@ tasks = ["cargo-install", "shell-completions"]
 label = "Rust formatting"
 priority = 1
 command = ["cargo", "fmt", "--all", "--check"]
+
+[tasks.rsorder]
+label = "Rust item order"
+priority = 1
+skip_if_missing = { name = "rsorder", hint = "Install it with: cargo install --locked --git https://github.com/Esgrove/cli-tools cli-tools-rsorder" }
+command = ["rsorder", "--quiet", "--deny-warnings", "."]
+
+[tasks.slb]
+label = "Semantic line breaks"
+priority = 1
+skip_if_missing = { name = "slb", hint = "Install it with: cargo install --locked --git https://github.com/Esgrove/cli-tools cli-tools-slb" }
+command = ["slb", "--quiet", "."]
 
 # The cargo tasks share the target directory, where cargo would make them wait on its build lock anyway.
 [tasks.cargo-clippy]

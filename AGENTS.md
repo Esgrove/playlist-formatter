@@ -44,13 +44,14 @@ cargo test --doc
 ```
 
 `cargo test` also runs every test when cargo-nextest is not installed.
-`./test.sh` runs the formatting check, clippy, all tests, and the fuzz targets,
+`./test.sh` runs the formatting, item order, and prose checks, clippy, all tests, and the fuzz targets,
 through `xtask` when it is installed.
 `./test.sh --coverage` also writes an HTML coverage report with cargo-llvm-cov.
 
 Run the pre-commit hooks with `prek` for changed files.
 They run shfmt and ShellCheck for the shell scripts,
-`cargo fmt`, `cargo clippy`, and the generic file checks:
+`rsorder --fix`, `cargo fmt`, and `cargo clippy` for the Rust code,
+`slb --fix` for the prose in comments and Markdown, and the generic file checks:
 
 ```shell
 prek run --files <paths>
