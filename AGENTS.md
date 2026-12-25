@@ -23,7 +23,8 @@ It expects Finnish date and time formatting in the exported timestamps.
     - `tests/playfmt_cli_tests.rs`: tests that run the binary with a temporary home directory and config file.
 - `crates/gui/`: the `playlist-formatter-gui` desktop app on gpui-kit, for macOS and Windows.
   It has the main view in `app/`, the actions with their shortcuts and menus in `menus.rs`,
-  and the light and dark color palettes in `theme.rs`.
+  the light and dark color palettes in `theme.rs`, and the remembered preferences in `settings.rs`.
+  `PLAYFMT_DATA_DIR` moves the preferences to another directory, for trying the app without changing the real ones.
     - `src/app/tests.rs`: tests that drive the real view in a headless window.
 - `assets/`: the fonts that the desktop app embeds, with their licenses.
 - `crates/build-info/`: build script helper that records the version, build time, and git commit for `--version`.

@@ -9,6 +9,7 @@ use std::rc::Rc;
 
 use gpui_kit::component::{Theme, ThemeConfig, ThemeConfigColors, ThemeMode};
 use gpui_kit::{App, WindowAppearance};
+use serde::{Deserialize, Serialize};
 
 /// Colors of the dark theme.
 static DARK_PALETTE: Palette = Palette {
@@ -129,7 +130,8 @@ struct Palette {
 }
 
 /// Which theme to use.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum ThemePreference {
     /// Follow the appearance of the system, also when it changes.
     #[default]

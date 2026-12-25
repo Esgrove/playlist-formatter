@@ -46,11 +46,10 @@ unit_actions!(
     UseDarkTheme,
 );
 
-/// Bind the shortcuts and set the menu bar.
+/// Bind the shortcuts. The main view sets the menu bar, since the menus show its state.
 pub fn install(cx: &mut App) {
     cx.on_action(|_: &Quit, cx: &mut App| cx.quit());
     cx.bind_keys([KeyBinding::new(primary!("q"), Quit, None)]);
-    set_menus(ThemePreference::default(), cx);
 }
 
 /// Build the menu bar, with a check mark on the theme in use.

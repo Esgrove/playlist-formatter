@@ -1,7 +1,8 @@
 //! The Playlist Formatter desktop app: views, edits, and saves DJ playlists.
 //!
 //! This file parses the command line and opens the main window.
-//! `app` holds the main view, `menus` the actions with their shortcuts and the menu bar, and `theme` the colors.
+//! `app` holds the main view, `menus` the actions with their shortcuts and the menu bar,
+//! `settings` what the app remembers, and `theme` the colors.
 
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
 
@@ -10,6 +11,7 @@ extern crate gpui_kit as gpui;
 
 mod app;
 mod menus;
+mod settings;
 #[cfg(feature = "snapshot")]
 mod snapshot;
 #[cfg(test)]
@@ -23,7 +25,7 @@ use gpui_kit::{
 use log::LevelFilter;
 
 use crate::app::{APP_TITLE, AppView};
-use crate::theme::ThemePreference;
+use crate::settings::{SettingsFile, WindowSettings};
 
 /// Window size on a display that has room for it.
 const DEFAULT_WINDOW_SIZE: Size<Pixels> = size(px(1200.0), px(800.0));
@@ -52,18 +54,20 @@ fn main() {
     gpui_kit::application()
         .with_assets(gpui_kit::assets::Assets)
         .run(move |cx: &mut App| {
+            let settings = SettingsFile::load();
             gpui_kit::init(cx);
-            theme::install(ThemePreference::default(), cx);
+            theme::install(settings.settings.theme, cx);
             menus::install(cx);
-            open_main_window(cx);
+            open_main_window(settings, cx);
             cx.activate(true);
         });
 }
 
 /// Open the main window, and quit the app when it closes or cannot be opened.
-fn open_main_window(cx: &mut App) {
-    let opening = gpui_kit::open_window(window_options(cx), cx, |window, cx| {
-        cx.new(|cx| AppView::new(window, cx))
+fn open_main_window(settings: SettingsFile, cx: &mut App) {
+    let options = window_options(settings.settings.window, cx);
+    let opening = gpui_kit::open_window(options, cx, move |window, cx| {
+        cx.new(|cx| AppView::new(settings, window, cx))
     });
     // The window opens asynchronously, so the rest of the setup waits for it
     cx.spawn(async move |cx| {
@@ -95,10 +99,24 @@ fn watch_main_window(window: AnyWindowHandle, cx: &App) {
     .detach();
 }
 
-/// Get the options of the main window, which opens in the center of the main display.
-fn window_options(cx: &App) -> WindowOptions {
+/// Get the options of the main window.
+///
+/// It opens in the center of the main display with its last size, made smaller when the display has no room for it.
+fn window_options(saved: Option<WindowSettings>, cx: &App) -> WindowOptions {
+    let mut window_size = saved.map_or(DEFAULT_WINDOW_SIZE, |saved| {
+        size(px(saved.width), px(saved.height)).max(&MINIMUM_WINDOW_SIZE)
+    });
+    if let Some(display) = cx.primary_display() {
+        window_size = window_size.min(&display.visible_bounds().size);
+    }
+    let bounds = Bounds::centered(None, window_size, cx);
+    let maximized = saved.is_some_and(|saved| saved.maximized);
     WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, DEFAULT_WINDOW_SIZE, cx))),
+        window_bounds: Some(if maximized {
+            WindowBounds::Maximized(bounds)
+        } else {
+            WindowBounds::Windowed(bounds)
+        }),
         window_min_size: Some(MINIMUM_WINDOW_SIZE),
         titlebar: Some(TitlebarOptions {
             title: Some(APP_TITLE.into()),

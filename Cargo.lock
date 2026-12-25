@@ -5561,11 +5561,14 @@ version = "3.0.0"
 dependencies = [
  "build-info",
  "clap",
+ "cli-tools-common",
+ "dirs 7.0.0",
  "env_logger",
  "gpui",
  "gpui-kit",
  "gpui_platform",
  "log",
+ "serde",
  "serde_json",
 ]
 
