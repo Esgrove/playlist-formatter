@@ -10,6 +10,7 @@ mod commands;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
 
+use gpui_kit::base::TestSupportExt as _;
 use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::component::menu::PopupMenu;
 use gpui_kit::component::table::{Column, TableDelegate, TableState};
@@ -36,6 +37,9 @@ const EDGE_WIDTH: Pixels = px(14.0);
 
 /// Space at both sides of the text in a cell.
 const CELL_PADDING: Pixels = px(8.0);
+
+/// Height of the line that marks a break in the set.
+const BREAK_LINE_HEIGHT: Pixels = px(2.0);
 
 /// Every column, in order.
 const ALL_COLUMNS: [TrackColumn; 6] = [
@@ -181,6 +185,13 @@ impl TrackTable {
         })
     }
 
+    /// Return true when there was a break in the set before the track.
+    fn has_break_before(&self, row: usize, cx: &App) -> bool {
+        self.document
+            .as_ref()
+            .is_some_and(|document| document.read(cx).playlist().has_break_before(row))
+    }
+
     /// Get a track as "artist - title".
     fn track_label(&self, row: usize, cx: &App) -> Option<SharedString> {
         let track = self.document.as_ref()?.read(cx).playlist().tracks.get(row)?;
@@ -263,6 +274,20 @@ impl TableDelegate for TrackTable {
     fn render_tr(&mut self, row: usize, _window: &mut Window, cx: &mut Context<TableState<Self>>) -> Stateful<Div> {
         div()
             .id(("row", row))
+            .when(self.has_break_before(row, cx), |tr| {
+                // Not a border, which would move the text of the row
+                tr.child(
+                    div()
+                        .id(("break", row))
+                        .test_support()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .right_0()
+                        .h(BREAK_LINE_HEIGHT)
+                        .bg(cx.theme().muted_foreground.opacity(0.5)),
+                )
+            })
             .drag_over::<DraggedTrack>(move |style, dragged, _, cx| {
                 let style = style.border_color(cx.theme().ring);
                 match dragged.row.cmp(&row) {

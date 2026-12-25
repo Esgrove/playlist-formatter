@@ -106,6 +106,16 @@ fn table_shows_the_tracks_and_only_columns_with_values(cx: &mut TestAppContext) 
 }
 
 #[gpui_kit::test]
+fn line_marks_a_break_in_the_set(cx: &mut TestAppContext) {
+    let playlist = "Artist,,Title,Start time\nA,-,One,20:00:00\nB,-,Two,20:05:00\nC,-,Three,20:30:00\n";
+    let app = TestApp::open_file("set.csv", playlist, cx);
+    let breaks = app.update(cx, |window, _| {
+        [0_usize, 1, 2].map(|row| window.try_find(("break", row)).is_some())
+    });
+    assert_eq!(breaks, [false, false, true]);
+}
+
+#[gpui_kit::test]
 fn columns_fill_the_window(cx: &mut TestAppContext) {
     let app = TestApp::open_playlist(cx);
     for width in [900.0, 1400.0] {

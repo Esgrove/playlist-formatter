@@ -29,6 +29,7 @@ Open a playlist from the File menu, or drop the file on the window.
 Double-click a value to edit it, or press Enter or F2 to edit the selected track.
 Drag the number of a track to move it, and right-click a track for more commands.
 Click the playlist name to edit the name and date.
+A line between two tracks marks a break in the set, when their start times are over 15 minutes apart.
 
 Saving writes a formatted CSV, which can be opened again.
 The app never replaces an original Serato or Rekordbox export, so its first save asks for a new file.

@@ -275,7 +275,7 @@ fn table_command<A: Action>(
     })
 }
 
-/// Describe a playlist on one line with its date, source, number of tracks, and durations.
+/// Describe a playlist on one line with its date, start and end time, source, number of tracks, and durations.
 fn details(playlist: &Playlist) -> SharedString {
     let source = match playlist.playlist_type {
         PlaylistType::Rekordbox => "Rekordbox",
@@ -289,13 +289,17 @@ fn details(playlist: &Playlist) -> SharedString {
         format!("{count} tracks")
     };
     let date = playlist.date.map(|date| date.strftime("%d.%m.%Y").to_string());
+    let times = playlist
+        .start_time()
+        .zip(playlist.end_time())
+        .map(|(start, end)| format!("{}–{}", start.strftime("%H:%M"), end.strftime("%H:%M")));
     let total = playlist
         .total_duration()
         .map(|total| format!("{} total", formatted_duration(total)));
     let average = playlist
         .average_duration()
         .map(|average| format!("{} average", formatted_duration(average)));
-    [date, Some(source.to_string()), Some(tracks), total, average]
+    [date, times, Some(source.to_string()), Some(tracks), total, average]
         .into_iter()
         .flatten()
         .collect::<Vec<_>>()
