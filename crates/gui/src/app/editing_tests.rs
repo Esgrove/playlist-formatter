@@ -368,16 +368,19 @@ fn cell(row: usize, column: usize) -> ElementId {
     ("table-cell", (row as u64) << 32 | column as u64).into()
 }
 
+/// Click a table cell with the given modifier keys held.
 fn click(app: &TestApp, row: usize, column: usize, modifiers: Modifiers, cx: &mut TestAppContext) {
     app.update(cx, |window, cx| {
         window.click_with_modifiers(cell(row, column), modifiers, cx);
     });
 }
 
+/// Double-click a table cell.
 fn double_click(app: &TestApp, row: usize, column: usize, cx: &mut TestAppContext) {
     app.update(cx, |window, cx| window.double_click(cell(row, column), cx));
 }
 
+/// Press a key or a shortcut.
 fn press(app: &TestApp, key: &str, cx: &mut TestAppContext) {
     app.update(cx, |window, cx| window.press(key, cx));
 }
@@ -389,19 +392,23 @@ fn type_text(app: &TestApp, text: &str, cx: &mut TestAppContext) {
     app.update(cx, |window, cx| window.input(text, cx));
 }
 
+/// Return true when a table cell is being edited.
 fn is_editing(app: &TestApp, cx: &mut TestAppContext) -> bool {
     has_element(app, "cell-editor", cx)
 }
 
+/// Return true when the window shows the element with the given id.
 fn has_element(app: &TestApp, id: &'static str, cx: &mut TestAppContext) -> bool {
     app.update(cx, |window, _| window.try_find(id).is_some())
 }
 
+/// Get the indices of the selected tracks.
 fn selected(app: &TestApp, cx: &TestAppContext) -> Vec<usize> {
     app.view
         .read_with(cx, |view, cx| view.table().read(cx).selected_rows(cx))
 }
 
+/// Get the artists of the open playlist in order.
 fn artists(app: &TestApp, cx: &TestAppContext) -> Vec<String> {
     let tracks = app.playlist(cx).tracks;
     tracks.into_iter().map(|track| track.artist).collect()

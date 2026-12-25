@@ -217,6 +217,7 @@ fn choose_file(app: &TestApp, name: &str, cx: &TestAppContext) {
     cx.run_until_parked();
 }
 
+/// Open a playlist file in the window.
 fn open(app: &TestApp, path: &Path, cx: &mut TestAppContext) {
     app.update(cx, |window, cx| {
         app.view
@@ -224,14 +225,17 @@ fn open(app: &TestApp, path: &Path, cx: &mut TestAppContext) {
     });
 }
 
+/// Get the text of the title bar.
 fn title(app: &TestApp, cx: &TestAppContext) -> String {
     VisualTestContext::from_window(app.window, cx).window_title().unwrap()
 }
 
+/// Return true when the message bar is visible.
 fn has_message(app: &TestApp, cx: &mut TestAppContext) -> bool {
     app.update(cx, |window, _| window.try_find("message").is_some())
 }
 
+/// Get the artists in order from a playlist file of the test.
 fn artists_in(app: &TestApp, name: &str) -> Vec<String> {
     let playlist = Playlist::new(&app.files.join(name)).unwrap();
     playlist.tracks.into_iter().map(|track| track.artist).collect()
