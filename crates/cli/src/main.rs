@@ -9,10 +9,13 @@ use std::process::ExitCode;
 use anyhow::{Context, Result};
 use clap::{CommandFactory, Parser};
 use cli_tools_common::{generate_shell_completion, init_colors, print_error, resolve_required_input_path};
+use colored::Colorize;
 use log::LevelFilter;
 
 use playlist_formatter::config::UserConfig;
-use playlist_formatter::playlist::{Playlist, SaveOptions};
+use playlist_formatter::playlist::Playlist;
+use playlist_formatter::utils::formatted_duration;
+use playlist_formatter::write::{OutputFileExistsError, SaveOptions};
 
 use crate::cli::{Args, CliConfig, FormattingStyle, Level};
 
@@ -41,23 +44,32 @@ fn run(args: Args) -> Result<()> {
     let playlist = Playlist::new(&absolute_input_path)?;
 
     if config.style == FormattingStyle::Pretty {
-        playlist.print_info();
+        print_info(&playlist);
     }
     if !config.quiet {
-        match &config.style {
-            FormattingStyle::Basic => playlist.print_simple_playlist(),
-            FormattingStyle::Numbered => playlist.print_numbered_playlist(),
-            FormattingStyle::Pretty => playlist.print_pretty_playlist(),
+        let text = match &config.style {
+            FormattingStyle::Basic => playlist.format_simple_playlist(),
+            FormattingStyle::Numbered => playlist.format_numbered_playlist(),
+            FormattingStyle::Pretty => playlist.format_pretty_playlist(),
+        };
+        if !text.is_empty() {
+            println!("{text}");
         }
     }
     if config.save {
-        playlist.save_to_file(&SaveOptions {
+        let saved = playlist.save_to_file(&SaveOptions {
             path: config.output_path,
             save_dir: config.save_dir,
             use_default_dir: config.default,
             overwrite: config.force,
             format: config.output_format,
-        })?;
+        });
+        if let Err(error) = saved {
+            if error.is::<OutputFileExistsError>() {
+                anyhow::bail!("{error}. Use the --force option to overwrite it");
+            }
+            return Err(error);
+        }
     }
 
     Ok(())
@@ -91,4 +103,27 @@ fn resolve_playlist_file(input: &Path) -> Result<PathBuf> {
     }
     log::info!("Playlist file: {}", playlist_file.display());
     Ok(playlist_file)
+}
+
+/// Print the playlist name, source, date, and totals.
+fn print_info(playlist: &Playlist) {
+    println!("Playlist: {}", playlist.name.green());
+    println!("Filepath: {}", playlist.file.display());
+    println!(
+        "Format: {}, Type: {}, Date: {}",
+        playlist.file_format.to_string().cyan(),
+        playlist.playlist_type.to_string().cyan(),
+        playlist.date.map_or_else(
+            || "None".to_string().yellow(),
+            |date| date.strftime("%Y.%m.%d %H:%M").to_string().magenta()
+        )
+    );
+    print!("Tracks: {}", playlist.tracks.len());
+    if let Some(total) = playlist.total_duration() {
+        print!(", Total duration: {}", formatted_duration(total));
+    }
+    if let Some(average) = playlist.average_duration() {
+        print!(" (avg. {} per track)", formatted_duration(average));
+    }
+    println!("\n");
 }

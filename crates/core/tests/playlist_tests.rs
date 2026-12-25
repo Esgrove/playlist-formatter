@@ -17,8 +17,9 @@ use cli_tools_common::test_support::TempTree;
 use jiff::SignedDuration;
 use jiff::civil::{Time, date, time};
 
-use playlist_formatter::playlist::{Playlist, SaveOptions};
+use playlist_formatter::playlist::Playlist;
 use playlist_formatter::types::{FileFormat, OutputFormat, PlaylistType};
+use playlist_formatter::write::{OutputFileExistsError, SaveOptions};
 
 /// Path to the `tests/files` directory.
 static TEST_FILES_DIR: LazyLock<PathBuf> =
@@ -450,7 +451,7 @@ fn default_output_file_name_replaces_path_separators() {
 }
 
 #[test]
-fn overwrite_without_force_explains_the_option() -> anyhow::Result<()> {
+fn existing_output_file_is_a_typed_error() -> anyhow::Result<()> {
     let directory = TempTree::new();
     let output = directory.file_with("playlist.txt", "existing");
     let playlist = serato_csv_playlist();
@@ -461,9 +462,8 @@ fn overwrite_without_force_explains_the_option() -> anyhow::Result<()> {
             ..SaveOptions::default()
         })
         .unwrap_err();
-    let message = error.to_string();
-    assert!(message.contains("already exists"), "{message}");
-    assert!(message.contains("--force option to overwrite"), "{message}");
+    let expected = OutputFileExistsError { path: output.clone() };
+    assert_eq!(error.downcast_ref::<OutputFileExistsError>(), Some(&expected));
     assert_eq!(std::fs::read_to_string(&output)?, "existing");
     Ok(())
 }

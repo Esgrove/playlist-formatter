@@ -13,10 +13,11 @@ use jiff::SignedDuration;
 use jiff::civil::{DateTime, date};
 use proptest::prelude::*;
 
-use playlist_formatter::playlist::{Playlist, SaveOptions};
+use playlist_formatter::playlist::Playlist;
 use playlist_formatter::serato;
 use playlist_formatter::track::Track;
 use playlist_formatter::utils;
+use playlist_formatter::write::SaveOptions;
 
 /// Column widths of the Serato TXT export in `tests/files/serato.txt`, in characters.
 const SERATO_TXT_COLUMN_WIDTHS: [usize; 6] = [36, 17, 29, 29, 13, 9];

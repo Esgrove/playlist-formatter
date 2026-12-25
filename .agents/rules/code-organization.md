@@ -17,7 +17,7 @@ These rules apply to first-party Rust sources and shell scripts in playlist-form
 
 - `crates/core`, the `playlist-formatter` package with the `playlist_formatter` library,
   holds the playlist model and logic:
-  `playlist.rs` reading, formatting, and writing playlists,
+  `playlist.rs` the playlist, `read.rs`, `write.rs`, and `text.rs` reading, saving, and formatting it,
   `serato.rs`, `rekordbox.rs`, and `formatted.rs` the input formats,
   `track.rs` the track model, `types.rs` the format enums, and `utils.rs` shared helpers.
 - `crates/cli` holds the `playfmt` binary, with its arguments in `cli.rs`.

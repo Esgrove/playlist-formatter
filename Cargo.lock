@@ -677,6 +677,7 @@ dependencies = [
  "clap",
  "clap_complete",
  "cli-tools-common",
+ "colored",
  "env_logger",
  "log",
  "playlist-formatter",

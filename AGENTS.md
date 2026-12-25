@@ -11,7 +11,8 @@ It expects Finnish date and time formatting in the exported timestamps.
 
 - `Cargo.toml`: a virtual workspace with the shared package metadata, dependency versions, lints, and profiles.
 - `crates/core/`: the `playlist-formatter` package with the `playlist_formatter` library.
-  It has the playlist model in `playlist.rs`,
+  It has the playlist model in `playlist.rs`, file reading in `read.rs`, file writing in `write.rs`,
+  text formatting in `text.rs`,
   the input formats in `serato.rs`, `rekordbox.rs`, and `formatted.rs`,
   the track model in `track.rs`, the format enums in `types.rs`, helpers in `utils.rs`,
   and the user config file in `config.rs`.
