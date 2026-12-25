@@ -12,13 +12,13 @@ keywords = ["dj", "playlist", "serato", "rekordbox"]
 
 [dependencies]
 anyhow.workspace = true
-clap.workspace = true
-clap_complete.workspace = true
+clap = { workspace = true, optional = true }
+cli-tools-common.workspace = true
 colored.workspace = true
 csv.workspace = true
+dirs.workspace = true
 dunce.workspace = true
 encoding_rs_io.workspace = true
-home.workspace = true
 jiff.workspace = true
 log.workspace = true
 regex.workspace = true
@@ -31,6 +31,10 @@ toml.workspace = true
 [dev-dependencies]
 proptest.workspace = true
 tempfile.workspace = true
+
+[features]
+# Lets a clap argument take an `OutputFormat` value.
+clap = ["dep:clap"]
 
 [lints]
 workspace = true

@@ -4,29 +4,39 @@ mod cli;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
 use anyhow::{Context, Result};
 use clap::{CommandFactory, Parser};
+use cli_tools_common::{generate_shell_completion, init_colors, print_error, resolve_required_input_path};
 use log::LevelFilter;
 
-use crate::cli::{Args, CliConfig, FormattingStyle, Level};
-
-use playlist_formatter::completion::generate_shell_completion;
 use playlist_formatter::config::UserConfig;
 use playlist_formatter::playlist::{Playlist, SaveOptions};
 
-/// Parse the arguments, then print the shell completion or read, print, and save the playlist.
-fn main() -> Result<()> {
+use crate::cli::{Args, CliConfig, FormattingStyle, Level};
+
+/// Parse the arguments and run the command, printing an error with its causes on one line.
+fn main() -> ExitCode {
     let args = Args::parse();
+    init_colors();
     init_logger(args.log.as_ref());
-    if let Some(shell) = args.completion {
-        if let Some(path) = generate_shell_completion(shell, Args::command(), args.install, env!("CARGO_BIN_NAME"))? {
-            println!("Completion file generated to: {}", path.display());
+    match run(args) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            print_error!("{error:#}");
+            ExitCode::FAILURE
         }
-        return Ok(());
+    }
+}
+
+/// Print or install the shell completion, or read, print, and save the playlist.
+fn run(args: Args) -> Result<()> {
+    if let Some(shell) = args.completion {
+        return generate_shell_completion(shell, Args::command(), args.install, true, env!("CARGO_BIN_NAME"));
     }
     let input_file = args.file.as_deref().context("Playlist file is required")?;
-    let absolute_input_path = parse_input_path(input_file)?;
+    let absolute_input_path = resolve_playlist_file(input_file)?;
     let config = CliConfig::from_args(args, UserConfig::load()?);
     let playlist = Playlist::new(&absolute_input_path)?;
 
@@ -74,18 +84,11 @@ fn init_logger(log_level: Option<&Level>) {
 }
 
 /// Check that the playlist file exists and return its absolute path.
-fn parse_input_path(input: &Path) -> Result<PathBuf> {
-    if input.as_os_str().is_empty() {
-        anyhow::bail!("Empty input file");
+fn resolve_playlist_file(input: &Path) -> Result<PathBuf> {
+    let playlist_file = resolve_required_input_path(input)?;
+    if !playlist_file.is_file() {
+        anyhow::bail!("Not a file: '{}'", playlist_file.display());
     }
-    let filepath = input;
-    if !filepath.is_file() {
-        anyhow::bail!(
-            "File does not exist or is not accessible: '{}'",
-            dunce::simplified(filepath).display()
-        );
-    }
-    let absolute_input_path = dunce::canonicalize(filepath)?;
-    log::info!("Playlist file: {}", absolute_input_path.display());
-    Ok(absolute_input_path)
+    log::info!("Playlist file: {}", playlist_file.display());
+    Ok(playlist_file)
 }

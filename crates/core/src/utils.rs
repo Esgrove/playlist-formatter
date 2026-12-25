@@ -1,14 +1,11 @@
 //! Shared helpers for durations, dates in playlist names, output paths, and file names.
 
-use std::ffi::OsStr;
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use std::sync::LazyLock;
 
 use anyhow::Context;
 use anyhow::Result;
-use home::home_dir;
 use jiff::SignedDuration;
 use jiff::civil::{Date, DateTime, Time};
 use regex::Regex;
@@ -45,16 +42,6 @@ static RE_DD_MM_YYYY: LazyLock<Regex> = LazyLock::new(|| {
 static RE_YYYY_MM_DD: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(\d{4})\.(\d{1,2})\.(\d{1,2})").expect("Failed to create regex pattern for yyyy.mm.dd")
 });
-
-/// Append extension to `PathBuf`, which is somehow missing completely from the standard lib :(
-///
-/// <https://internals.rust-lang.org/t/pathbuf-has-set-extension-but-no-add-extension-cannot-cleanly-turn-tar-to-tar-gz/14187/10>
-pub fn append_extension_to_path(path: PathBuf, extension: impl AsRef<OsStr>) -> PathBuf {
-    let mut os_string: OsString = path.into();
-    os_string.push(".");
-    os_string.push(extension);
-    os_string.into()
-}
 
 /// Make a playlist name valid as an Excel worksheet name.
 ///
@@ -168,7 +155,7 @@ pub fn extract_datetime_from_name(input: &str) -> Option<DateTime> {
 pub fn dropbox_save_dir() -> Option<PathBuf> {
     let path = if cfg!(target_os = "windows") {
         Some(dunce::simplified(Path::new("D:\\Dropbox\\DJ\\PLAYLIST")).to_path_buf())
-    } else if let Some(mut home) = home_dir() {
+    } else if let Some(mut home) = dirs::home_dir() {
         home.push("Dropbox/DJ/PLAYLIST");
         Some(home.clone())
     } else {
@@ -223,21 +210,6 @@ fn replace_characters(input: &str, characters: &[char]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn test_append_extension_to_path() {
-        let path = PathBuf::from("/path/to/file");
-        let result = append_extension_to_path(path, "csv");
-        assert_eq!(result.to_str().unwrap(), "/path/to/file.csv");
-
-        let path = PathBuf::from("/path/to/file-2024.01.01");
-        let result = append_extension_to_path(path, "csv");
-        assert_eq!(result.to_str().unwrap(), "/path/to/file-2024.01.01.csv");
-
-        let path = PathBuf::from("14.5.2001");
-        let result = append_extension_to_path(path, "txt");
-        assert_eq!(result.to_str().unwrap(), "14.5.2001.txt");
-    }
 
     #[test]
     fn test_get_total_playtime() {

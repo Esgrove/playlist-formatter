@@ -205,6 +205,14 @@ fn missing_playlist_file_fails() {
 }
 
 #[test]
+fn directory_as_the_playlist_file_fails() {
+    let env = TestEnv::new();
+    let output = env.run(&[&env.save_dir().display().to_string()]);
+    assert!(!output.status.success());
+    assert!(stderr(&output).contains("Not a file"), "{}", stderr(&output));
+}
+
+#[test]
 fn unsupported_playlist_extension_fails() {
     let env = TestEnv::new();
     let playlist = env.home.path().join("playlist.mp3");
@@ -248,6 +256,10 @@ fn completion_prints_the_script() {
 }
 
 #[test]
+#[cfg_attr(
+    windows,
+    ignore = "the home directory cannot be redirected on Windows, so the test would write to the real one"
+)]
 fn completion_install_writes_to_the_home_directory() {
     let env = TestEnv::new();
     let output = env.run(&["--completion", "fish", "--install"]);

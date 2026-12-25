@@ -16,15 +16,19 @@ rust-version = "1.101.0"
 build-info = { path = "crates/build-info" }
 playlist-formatter = { path = "crates/core" }
 
+# Shared helpers of the cli-tools binaries. Cargo.lock pins the commit.
+cli-tools-common = { git = "https://github.com/Esgrove/cli-tools", branch = "main" }
+
+
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }
 clap_complete = "4.6.12"
 colored = "3.1.1"
 csv = "1.4.0"
+dirs = "7.0.0"
 dunce = "1.0.5"
 encoding_rs_io = "0.1.8"
 env_logger = "0.11.13"
-home = "0.5.12"
 jiff = "1.1.1"
 log = "0.4.35"
 proptest = "1.12.0"

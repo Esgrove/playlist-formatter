@@ -3,7 +3,6 @@
 use std::str::FromStr;
 
 use anyhow::anyhow;
-use clap::ValueEnum;
 use serde::Deserialize;
 use strum_macros::{Display, EnumIter};
 
@@ -17,7 +16,8 @@ pub enum FileFormat {
 }
 
 /// Export file type
-#[derive(Debug, Clone, PartialEq, Eq, Default, EnumIter, Display, ValueEnum, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, EnumIter, Display, Deserialize)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
 #[serde(rename_all = "lowercase")]
 pub enum OutputFormat {
     /// Plain text with one "artist - title" line for each track

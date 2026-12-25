@@ -75,12 +75,12 @@ pub fn config_path() -> Option<PathBuf> {
     env::var_os(CONFIG_PATH_ENV)
         .filter(|value| !value.is_empty())
         .map(PathBuf::from)
-        .or_else(|| home::home_dir().map(|home| home.join(".config").join(CONFIG_FILE_NAME)))
+        .or_else(|| dirs::home_dir().map(|home| home.join(".config").join(CONFIG_FILE_NAME)))
 }
 
 /// Replace a leading `~` in the path with the home directory.
 fn expand_home_dir(path: PathBuf) -> PathBuf {
-    match (path.strip_prefix("~"), home::home_dir()) {
+    match (path.strip_prefix("~"), dirs::home_dir()) {
         (Ok(rest), Some(home)) => home.join(rest),
         _ => path,
     }
@@ -109,7 +109,7 @@ mod test_user_config {
 
     #[test]
     fn expands_the_home_directory() {
-        let home = home::home_dir().unwrap();
+        let home = dirs::home_dir().unwrap();
         let config = UserConfig::parse("save_dir = \"~/Dropbox/DJ\"\n").unwrap();
         assert_eq!(config.save_dir, Some(home.join("Dropbox/DJ")));
     }

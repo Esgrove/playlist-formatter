@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use anyhow::{Context, Result, anyhow};
+use cli_tools_common::append_extension_to_path;
 use colored::Colorize;
 use csv::{Reader, ReaderBuilder};
 use encoding_rs_io::DecodeReaderBytes;
@@ -328,7 +329,7 @@ impl Playlist {
         {
             output_path
         } else {
-            utils::append_extension_to_path(output_path, options.format.to_extension())
+            append_extension_to_path(&output_path, options.format.to_extension())
         }
     }
 

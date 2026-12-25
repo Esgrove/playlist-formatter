@@ -14,7 +14,7 @@ It expects Finnish date and time formatting in the exported timestamps.
   It has the playlist model in `playlist.rs`,
   the input formats in `serato.rs`, `rekordbox.rs`, and `formatted.rs`,
   the track model in `track.rs`, the format enums in `types.rs`, helpers in `utils.rs`,
-  the user config file in `config.rs`, and shell completion generation in `completion.rs`.
+  and the user config file in `config.rs`.
     - `tests/playlist_tests.rs`: integration tests parsing playlist content and the fixtures in `tests/files/`.
     - `tests/playlist_property_tests.rs`: proptest properties for the parsers and duration helpers.
 - `crates/cli/`: the `playfmt` binary, with its clap arguments in `cli.rs`.
@@ -81,6 +81,7 @@ prek run --files <paths>
   as are `unwrap_used`, `indexing_slicing`, `string_slice`, `panic`, and the other lints in `Cargo.toml`,
   and `unsafe_code` is forbidden.
   `clippy.toml` allows `unwrap`, indexing, and panics in tests.
+- Take general path, file, and terminal helpers from `cli-tools-common` instead of writing them here.
 - Use `anyhow` for errors, `clap` derive macros for arguments,
   `log` with `env_logger` for logging, and `colored` for terminal output.
 - Keep the playlist logic in the core library, and the binary focused on arguments and output.

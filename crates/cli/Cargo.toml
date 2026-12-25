@@ -14,10 +14,10 @@ keywords = ["dj", "playlist", "serato", "rekordbox"]
 anyhow.workspace = true
 clap.workspace = true
 clap_complete.workspace = true
-dunce.workspace = true
+cli-tools-common = { workspace = true, features = ["completion"] }
 env_logger.workspace = true
 log.workspace = true
-playlist-formatter.workspace = true
+playlist-formatter = { workspace = true, features = ["clap"] }
 strum_macros.workspace = true
 
 [dev-dependencies]
